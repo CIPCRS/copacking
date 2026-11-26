@@ -40,7 +40,8 @@ window.COPACKING_CONFIG = {
 
 Tot acolo poți schimba:
 - `logWindowDays` (implicit 60) – câte zile de jurnal se încarcă pe ecranele Operator/Supervizor;
-- `photoMaxSide` / `photoQuality` – mărimea și calitatea pozelor salvate.
+- `photoMaxSide` / `photoQuality` / `photoMaxKB` – mărimea și calitatea pozelor salvate;
+- `deleteCode` (implicit `0000`) – codul cerut administratorilor la ștergerea unui PO activ sau din arhivă.
 
 ## 3. Activează autentificarea cu Email/Parolă
 
@@ -173,6 +174,11 @@ Recomandări:
 - La închiderea unui PO, aplicația scrie automat rezumatul în `archive`. Butonul **„Importă PO-urile închise din jurnal”** reconstruiește rezumatele pentru PO-uri închise înainte de a exista arhiva sau dacă scrierea a eșuat (le sare pe cele deja existente).
 
 **Planificare PO-uri (supervizor/admin).** Tab-ul **Planificare** permite introducerea PO-urilor în avans (număr, articol, cantitate, %, dată, tură, observații) sau importul lor dintr-un fișier Excel (`.xlsx`/`.xls`/`.csv`) cu un rând de antet; coloanele recunoscute sunt **PO, Articol, Cantitate** (obligatorii) și **Procent, Data, Tura, Observatii** (opționale) – butonul „Model Excel" descarcă un șablon. Înainte de import, aplicația arată o previzualizare și marchează rândurile invalide sau cu PO deja folosit. Operatorii văd PO-urile planificate în secțiunea „PO nou" și le pornesc cu un singur buton; rămâne și opțiunea „PO nou neplanificat". Biblioteca de citire Excel (SheetJS) se încarcă de pe cdnjs doar când e nevoie, deci dispozitivul care importă are nevoie de internet.
+
+**Certificat VAS (CoA Beiersdorf).** Tabul **Certificat VAS** (toate rolurile) completează pas cu pas certificatul după șablonul Beiersdorf: produsul finit (NART din master data, loturi și cantități), materialele de ambalare (lot opțional), produsele standard folosite (lot obligatoriu), cele 18 poze (11 obligatorii, 7 „dacă este cazul”, până la 3 pe punct, din cameră sau galerie) și generarea documentului în **Word (.docx)** și **PDF**, bilingv EN/RO, cu sigla, subsolul și textele șablonului, 4 poze pe pagină, semnatarul din `COPACKING_CONFIG.certSigner` și data generării. Se poate porni și dintr-un PO. Certificatele rămân în aplicație și se pot regenera; ștergerea e permisă doar adminului (cu codul de confirmare).
+Fișiere necesare în repo, lângă `index.html`: `masterdata.json` (lista de articole livrată cu aplicația) și folderul `vendor/` (bibliotecile Word/PDF/Excel + fonturile; se încarcă din repo, cu CDN ca rezervă, deci aplicația nu depinde de accesul la CDN-uri din rețeaua firmei).
+**Master data:** se încarcă din `masterdata.json` până când un administrator încarcă un Excel nou din tab (coloanele NART, DESCRIPTION, EAN – ca fișierul MasterData); versiunea încărcată se salvează în Firestore (`masterdata/*`) și o folosesc toate dispozitivele; butonul „Descarcă Excel” dă lista curentă. Un NART care nu există în master data nu poate fi folosit – trebuie încărcat un master data nou.
+**Spațiu (plan Spark):** pozele de certificat sunt mai mari (~1000 px, max 220 KB) → ~4 MB per certificat cu 18 poze; în limita gratuită de 1 GiB încap orientativ 200–250 de certificate în total, împreună cu pozele de verificare. Urmăriți Firestore → Usage; ștergeți certificatele vechi după descărcarea documentelor sau treceți pe planul Blaze.
 
 **Roluri – rezumat drepturi.** Operator: pornește PO-uri (planificate sau nu), face verificări/poze, închide PO la țintă, își schimbă PIN-ul. Supervizor: în plus vede Supervizor/Arhivă/Planificare, trimite mesaje operatorilor, planifică PO-uri. Admin: în plus gestionează utilizatorii, poate închide forțat sau șterge PO-uri active și poate șterge PO-uri închise din arhivă (împreună cu pozele lor).
 

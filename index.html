@@ -36,7 +36,9 @@ window.COPACKING_CONFIG = {
   photoQuality: 0.6,
   photoMaxKB: 150,
   // Cod de confirmare cerut administratorilor la ștergerea unui PO (activ sau din arhivă)
-  deleteCode: "0000"
+  deleteCode: "0000",
+  // Persoana care semnează certificatele VAS (Checked and Approved by…)
+  certSigner: "Bogdan Porumbel"
 };
 </script>
 
@@ -207,6 +209,47 @@ textarea{width:100%;min-height:80px;padding:10px;border:1px solid var(--line);bo
 .preview{max-height:260px;overflow:auto;border:1px solid var(--line);border-radius:10px;margin:8px 0}
 .preview table{min-width:0}
 .preview td.bad{color:var(--danger)}
+
+
+/* ===== Certificat VAS ===== */
+.steps{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.steps span{flex:1;min-width:90px;text-align:center;padding:8px 6px;border-radius:10px;background:var(--card);border:1px solid var(--line);font-size:13px;font-weight:600;color:var(--muted)}
+.steps span.on{background:var(--accent);color:var(--accent-text);border-color:transparent}
+.steps span.ok{border-color:var(--ok);color:var(--ok)}
+.mdbox{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--accent-soft);border-radius:12px;padding:10px 12px;margin-bottom:12px;font-size:14px}
+.mdbox b{font-size:15px}
+.mdbox .sp{flex:1}
+.nartname{font-size:14px;margin:-4px 0 10px;min-height:18px}
+.nartname.ok{color:var(--ok)}
+.nartname.bad{color:var(--danger);font-weight:600}
+.rows{display:flex;flex-direction:column;gap:8px;margin:8px 0}
+.rows .r{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:14px}
+.rows .r .info{flex:1;min-width:180px}
+.rows .r .info b{display:block}
+.rows .r .info small{color:var(--muted)}
+.photo-item{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0}
+.photo-item.need{border-color:var(--warn)}
+.photo-item.done{border-color:var(--ok)}
+.photo-item h3{margin:0 0 2px;font-size:16px}
+.photo-item .ro{color:var(--muted);font-size:14px;margin-bottom:10px}
+.photo-item .req{font-size:12px;padding:2px 8px;border-radius:999px;background:var(--warn-bg);color:var(--warn);font-weight:700;margin-left:6px;vertical-align:middle}
+.photo-item .req.opt{background:var(--bg);color:var(--muted)}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.thumbs .th{position:relative}
+.thumbs .th img{width:92px;height:92px;object-fit:cover;border-radius:10px;border:1px solid var(--line);cursor:pointer}
+.thumbs .th button{position:absolute;top:-6px;right:-6px;width:26px;height:26px;border-radius:50%;border:0;background:var(--danger);color:#fff;font-size:14px;line-height:1;cursor:pointer}
+.certlist{display:flex;flex-direction:column;gap:8px}
+.certlist .c{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.certlist .c .ci{flex:1;min-width:200px;font-size:14px}
+.certlist .c .ci b{font-size:16px}
+.certlist .c .ci small{display:block;color:var(--muted)}
+.summary{font-size:14px}
+.summary table{min-width:0;width:100%}
+.summary th,.summary td{white-space:normal}
+.gen{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
+.gen .btn{flex:1;min-width:160px;min-height:56px;font-size:16px}
+.progressbar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:6px 0 12px}
+.progressbar i{display:block;height:100%;background:var(--accent)}
 
 /* modal */
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:250;display:flex;align-items:center;justify-content:center;padding:16px}
@@ -473,6 +516,133 @@ textarea{width:100%;min-height:80px;padding:10px;border:1px solid var(--line);bo
   <p class="small muted" style="font-size:13px;margin-top:8px">Intrarea se înregistrează automat când utilizatorul deschide aplicația autentificat (sau o aduce în față); ieșirea, când o închide, trece pe alt ecran sau apasă „Ieșire”. O revenire în mai puțin de 10 minute continuă același rând. Cât timp aplicația e pe ecran trimite un puls la 2 minute; dacă dispozitivul rămâne fără net sau se oprește brusc, rândul arată „(ultima activitate)”.</p>
 </section>
 
+
+<!-- ===================== CERTIFICAT VAS ===================== -->
+<section id="screen-certificat" class="hidden">
+  <div class="mdbox" id="mdBox">
+    <span>📚 Master data: <b id="mdCount">–</b> articole</span>
+    <small id="mdInfo" class="muted"></small>
+    <span class="sp"></span>
+    <button class="btn small" type="button" id="mdDownload">⬇ Descarcă Excel</button>
+    <label class="btn small hidden" id="mdUploadLbl" style="cursor:pointer">⬆ Încarcă master data nou<input type="file" id="mdUpload" accept=".xlsx,.xls,.csv" hidden></label>
+  </div>
+
+  <!-- lista certificatelor -->
+  <div id="certHome">
+    <div class="actions">
+      <button class="btn primary" type="button" id="certNew">＋ Certificat nou</button>
+      <select id="certFromPo" style="flex:1;min-width:200px"><option value="">… sau pornește dintr-un PO</option></select>
+    </div>
+    <div class="toolbar">
+      <input id="certSearch" type="search" placeholder="Caută NART / denumire / lot / operator">
+      <div class="filters" id="certFilters">
+        <button type="button" data-f="all" class="active">Toate</button>
+        <button type="button" data-f="draft">În lucru</button>
+        <button type="button" data-f="done">Generate</button>
+      </div>
+      <small id="certInfo"></small>
+    </div>
+    <div class="certlist" id="certList"></div>
+  </div>
+
+  <!-- asistentul pas cu pas -->
+  <div id="certWizard" class="hidden">
+    <div class="actions" style="margin-top:4px">
+      <button class="btn small" type="button" id="certBack">‹ Înapoi la listă</button>
+      <small id="certSaved" class="muted" style="align-self:center"></small>
+    </div>
+    <div class="steps" id="certSteps">
+      <span data-s="1">1. Produs finit</span><span data-s="2">2. Ambalaje</span><span data-s="3">3. Produse folosite</span><span data-s="4">4. Poze</span><span data-s="5">5. Certificat</span>
+    </div>
+
+    <!-- pas 1 -->
+    <div class="card" id="cstep1">
+      <h3>Produsul finit (VAS)</h3>
+      <label class="field">NART articol finit *
+        <input id="cfNart" type="text" inputmode="numeric" autocomplete="off" placeholder="12 cifre, ex. 933680051100">
+      </label>
+      <div class="nartname" id="cfName"></div>
+      <h3 style="margin-top:8px">Lot(uri) și cantități</h3>
+      <div class="rows" id="cfBatches"></div>
+      <div class="row3">
+        <label class="field">Lot *<input id="cfBatch" type="text" autocomplete="off" placeholder="ex. 62924555J6"></label>
+        <label class="field">Cantitate (buc) *<input id="cfQty" type="number" min="1" inputmode="numeric"></label>
+        <button class="btn" type="button" id="cfAddBatch" style="align-self:end;margin-bottom:10px">＋ Adaugă lot</button>
+      </div>
+      <button class="btn primary block" type="button" id="cfNext">Continuă ›</button>
+    </div>
+
+    <!-- pas 2 -->
+    <div class="card hidden" id="cstep2">
+      <h3>Materiale de ambalare / materiale publicitare</h3>
+      <div class="rows" id="cpRows"></div>
+      <label class="field">NART material *
+        <input id="cpNart" type="text" inputmode="numeric" autocomplete="off" placeholder="12 cifre">
+      </label>
+      <div class="nartname" id="cpName"></div>
+      <div class="row2">
+        <label class="field">Lot (opțional)<input id="cpBatch" type="text" autocomplete="off"></label>
+        <label class="field">Cantitate folosită *<input id="cpQty" type="number" min="1" inputmode="numeric"></label>
+      </div>
+      <div class="actions">
+        <button class="btn" type="button" id="cpAdd">＋ Adaugă material</button>
+        <button class="btn primary" type="button" id="cpNext">Gata, continuă ›</button>
+      </div>
+      <button class="btn small" type="button" id="cpPrev">‹ Înapoi</button>
+    </div>
+
+    <!-- pas 3 -->
+    <div class="card hidden" id="cstep3">
+      <h3>Produse standard folosite</h3>
+      <div class="rows" id="csRows"></div>
+      <label class="field">NART produs *
+        <input id="csNart" type="text" inputmode="numeric" autocomplete="off" placeholder="12 cifre">
+      </label>
+      <div class="nartname" id="csName"></div>
+      <div class="row2">
+        <label class="field">Lot *<input id="csBatch" type="text" autocomplete="off"></label>
+        <label class="field">Bucăți folosite *<input id="csQty" type="number" min="1" inputmode="numeric"></label>
+      </div>
+      <div class="actions">
+        <button class="btn" type="button" id="csAdd">＋ Adaugă produs</button>
+        <button class="btn primary" type="button" id="csNext">Gata, continuă ›</button>
+      </div>
+      <button class="btn small" type="button" id="csPrev">‹ Înapoi</button>
+    </div>
+
+    <!-- pas 4 -->
+    <div id="cstep4" class="hidden">
+      <div class="card">
+        <h3>Poze <small id="cphCount" class="muted"></small></h3>
+        <div class="progressbar"><i id="cphBar" style="width:0"></i></div>
+        <small class="muted">11 poze obligatorii și 7 opționale („dacă este cazul”). Până la 3 poze pe fiecare punct. Atinge o poză ca să o vezi mare.</small>
+      </div>
+      <div id="cphList"></div>
+      <div class="actions">
+        <button class="btn" type="button" id="cphPrev">‹ Înapoi</button>
+        <button class="btn primary" type="button" id="cphNext">Continuă la certificat ›</button>
+      </div>
+    </div>
+
+    <!-- pas 5 -->
+    <div class="card hidden" id="cstep5">
+      <h3>Rezumat și generare</h3>
+      <div class="summary" id="cSummary"></div>
+      <div class="gen">
+        <button class="btn primary" type="button" id="genDocx">📄 Descarcă Word (.docx)</button>
+        <button class="btn primary" type="button" id="genPdf">🧾 Descarcă PDF</button>
+      </div>
+      <small class="muted" id="genInfo">Certificatul se generează pe acest dispozitiv, în engleză și română, cu data de azi și semnatarul setat de administrator.</small>
+      <div class="actions" style="margin-top:12px">
+        <button class="btn" type="button" id="cgPrev">‹ Înapoi la poze</button>
+        <button class="btn small hidden" type="button" id="certDelete" style="color:var(--danger)">🗑 Șterge certificatul</button>
+      </div>
+    </div>
+  </div>
+</section>
+<input type="file" id="certCam" accept="image/*" capture="environment" hidden>
+<input type="file" id="certGal" accept="image/*" multiple hidden>
+
 <!-- ===================== UTILIZATORI (admin) ===================== -->
 <section id="screen-utilizatori" class="hidden">
   <h2>Utilizator nou</h2>
@@ -735,6 +905,7 @@ const VIEWS = {
   supervizor:  { label: "Supervizor",  allowed: canSup },
   planificare: { label: "Planificare", allowed: canSup },
   arhiva:      { label: "Arhivă",      allowed: canSup },
+  certificat:  { label: "Certificat VAS", allowed: () => true },
   activitate:  { label: "👣 Activitate", allowed: isAdmin },
   utilizatori: { label: "Utilizatori", allowed: isAdmin }
 };
@@ -763,6 +934,7 @@ function setView(v) {
   if (v === "supervizor") { renderSupervisor(); renderSentList(); }
   if (v === "planificare") { if (!$("#plDate").value) $("#plDate").value = todayStr(); renderPlans(); }
   if (v === "activitate") { subscribeSessions(); renderSessions(); }
+  if (v === "certificat") { subscribeCerts(); renderMdBox(); renderCertHome(); }
   if (v === "arhiva") { subscribeArchive(); renderArchive(); }
   if (v === "utilizatori") { subscribeUsers(); renderUsers(); }
 }
@@ -972,7 +1144,7 @@ function showLogin() {
 onAuthStateChanged(auth, user => {
   unsubAll();
   state.user = user; state.profile = null;
-  state.logs = []; state.pos = []; state.archive = []; state.users = []; state.messages = []; state.msgQueue = []; state.msgShowing = null; $("#msgModal").classList.add("hidden"); state.plans = [];
+  state.logs = []; state.pos = []; state.archive = []; state.users = []; state.messages = []; state.msgQueue = []; state.msgShowing = null; $("#msgModal").classList.add("hidden"); state.plans = []; state.certs = []; state.cert = null;
   if (!user) { showLogin(); return; }
   state.unsub.profile = onSnapshot(doc(db, "users", user.uid), { includeMetadataChanges: true }, snap => {
     const d = snap.exists() ? snap.data() : null;
@@ -999,6 +1171,7 @@ function enterApp() {
   subscribeLogs();
   subscribeMessages();
   subscribePlans();
+  loadMasterData();
   if (canSup()) subscribeUsers();
   $("#msgFrom").value = state.profile.name;
   setView(viewFromHash());
@@ -1059,6 +1232,7 @@ $("#interval").addEventListener("change", () => {
 function subscribeSettings() {
   state.unsub.settings = onSnapshot(doc(db, "settings", "app"), snap => {
     const d = snap.exists() ? snap.data() : null;
+    state.settings = d || {};
     if (d && Number(d.interval) > 0) {
       state.interval = Number(d.interval);
       localStorage.setItem("cp_interval", state.interval);
@@ -1199,17 +1373,7 @@ $("#planForm").addEventListener("submit", async e => {
 });
 
 /* import Excel (SheetJS se încarcă doar la nevoie) */
-let xlsxLib = null;
-function loadXLSX() {
-  if (xlsxLib) return Promise.resolve(xlsxLib);
-  return new Promise((res, rej) => {
-    const sc = document.createElement("script");
-    sc.src = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
-    sc.onload = () => { xlsxLib = window.XLSX; res(xlsxLib); };
-    sc.onerror = () => rej(new Error("Nu s-a putut încărca biblioteca Excel (verifică internetul)."));
-    document.head.append(sc);
-  });
-}
+function loadXLSX() { return lib("xlsx"); }
 const norm = v => String(v ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9%]/g, "");
 const COLS = {
   po: ["po", "numarpo", "nrpo", "numar", "ponumber", "ponr", "comanda"],
@@ -1940,6 +2104,535 @@ $("#msgForm").addEventListener("submit", e => {
     `Mesaj trimis ${to === "all" ? "tuturor operatorilor" : "către " + $("#msgTo").selectedOptions[0].textContent}.`);
   $("#msgText").value = "";
 });
+
+
+/* ------------------------------------------------------------------ */
+/* CERTIFICAT VAS (CoA Beiersdorf) – master data, asistent pas cu pas,  */
+/* poze, generare Word + PDF bilingv                                   */
+/* ------------------------------------------------------------------ */
+const CERT_PHOTOS = [
+  { en: "Used standard product(s) with article number(s)", ro: "Produsele standard folosite, cu numerele de articol", opt: false },
+  { en: "Packaging materials assembled", ro: "Materialele de ambalare asamblate", opt: false },
+  { en: "Standard products in the box (if applicable)", ro: "Produsele standard în cutie (dacă este cazul)", opt: true },
+  { en: "Front of VAS product(s)", ro: "Fața produsului VAS", opt: false },
+  { en: "Back of VAS product(s)", ro: "Spatele produsului VAS", opt: false },
+  { en: "Both sides of VAS product(s)", ro: "Ambele laturi ale produsului VAS", opt: false },
+  { en: "Seals/ labels for sealing (if applicable)", ro: "Sigilii / etichete de sigilare (dacă este cazul)", opt: true },
+  { en: "Security tags /or cost tag (if applicable)", ro: "Etichete de securitate / etichetă de preț (dacă este cazul)", opt: true },
+  { en: "Back of pack/sleeve picture of components", ro: "Spatele ambalajului / manșonului – componente", opt: false },
+  { en: "Base/Side pack/sleeve ingredients of components", ro: "Baza / lateralul ambalajului – ingredientele componentelor", opt: false },
+  { en: "Pack bar code", ro: "Codul de bare al pachetului", opt: false },
+  { en: "New shrink label (if applicable)", ro: "Eticheta nouă a foliei termocontractibile (dacă este cazul)", opt: true },
+  { en: "Shrink quality (if applicable)", ro: "Calitatea foliei termocontractibile (dacă este cazul)", opt: true },
+  { en: "Standart product (s) relabelled (if applicable)", ro: "Produse standard reetichetate (dacă este cazul)", opt: true },
+  { en: "Batch No. of VAS ready product", ro: "Numărul de lot al produsului VAS finit", opt: false },
+  { en: "Shipping box (if applicable) with tape", ro: "Cutia de transport (dacă este cazul), cu bandă", opt: true },
+  { en: "Pallet Label", ro: "Eticheta paletului", opt: false },
+  { en: "Palletised VAS ready product", ro: "Produsul VAS finit paletizat", opt: false }
+];
+const CERT_T = {
+  title: ["CERTIFICATE FOR VAS PRODUCT", "CERTIFICAT PENTRU PRODUS VAS"],
+  finished: ["FINISHED PRODUCT:", "PRODUS FINIT:"],
+  nart: ["NART of the VAS product", "NART produs VAS"],
+  name: ["Product description/ name", "Denumire produs"],
+  batch: ["Batch(s) of the final VAS product", "Lot(uri) produs VAS final"],
+  bqty: ["Batch quantities", "Cantități pe lot"],
+  pack: ["PACKAGING MATERIALS/ ADVERTISING  ITEMS:", "MATERIALE DE AMBALARE / MATERIALE PUBLICITARE:"],
+  packUsed: ["Used packaging material", "Material de ambalare folosit"],
+  colNart: ["NART", "NART"], colBatchStar: ["BATCH*", "LOT*"], colBatch: ["BATCH", "LOT"], colAmount: ["Amount", "Cantitate"],
+  ifAppl: ["* if applicable", "* dacă este cazul"],
+  assort: ["ASSORTMENT LIST:", "LISTA DE SORTIMENTE:"],
+  stdUsed: ["Used Standard Products", "Produse standard folosite"],
+  picture: ["PICTURE:", "POZE:"],
+  confirm: ["Herewith we confirm that the product conforms to Beierdorf’s Quality Requirements, specific country requirements (specified in: delivered specifications, documents and manuals) and the agreement between Beiersdorf and VAS Supplier.",
+            "Prin prezenta confirmăm că produsul este conform cu Cerințele de Calitate Beiersdorf, cu cerințele specifice de țară (specificate în: specificațiile, documentele și manualele livrate) și cu acordul dintre Beiersdorf și Furnizorul VAS."],
+  checked: ["Checked and Approved by Quality Management Department of VAS SUPPLIER:", "Verificat și aprobat de Departamentul de Management al Calității al FURNIZORULUI VAS:"],
+  dateIssue: ["(date of issue of the document)", "(data emiterii documentului)"],
+  sign: ["(signature of responsible person)", "(semnătura persoanei responsabile)"],
+  footer: "Version 2 approved and released by RA&QM EE Beiersdorf  on 30.07.2018",
+  region: "Eastern Europe"
+};
+const CERT_LOGO = "data:image/png;base64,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";
+const CERT_PHOTO_MAX_SIDE = 1000, CERT_PHOTO_MAX_KB = 220;
+
+/* --- încărcare biblioteci: întâi din repo (vendor/), apoi CDN --- */
+const LIBS = {
+  xlsx:   { test: () => window.XLSX, src: ["vendor/xlsx.full.min.js", "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"] },
+  docx:   { test: () => window.docx, src: ["vendor/docx.umd.js", "https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"] },
+  jspdf:  { test: () => window.jspdf, src: ["vendor/jspdf.umd.min.js", "https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"] },
+  autotable: { test: () => window.jspdf && window.jspdf.jsPDF && window.jspdf.jsPDF.API && window.jspdf.jsPDF.API.autoTable, src: ["vendor/jspdf.plugin.autotable.min.js", "https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"] }
+};
+function loadScriptOnce(src) {
+  return new Promise((res, rej) => { const sc = document.createElement("script"); sc.src = src; sc.onload = res; sc.onerror = () => { sc.remove(); rej(new Error("nu s-a putut încărca " + src)); }; document.head.append(sc); });
+}
+async function lib(name) {
+  const L = LIBS[name]; if (L.test()) return L.test();
+  let lastErr;
+  for (const s of L.src) { try { await loadScriptOnce(s); if (L.test()) return L.test(); } catch (e) { lastErr = e; } }
+  throw lastErr || new Error("Biblioteca " + name + " nu s-a putut încărca.");
+}
+async function fetchBase64(url) {
+  const r = await fetch(url); if (!r.ok) throw new Error("Nu s-a putut descărca " + url);
+  const buf = await r.arrayBuffer(); let bin = ""; const bytes = new Uint8Array(buf);
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
+/* --- NART --- */
+const nartDigits = v => String(v || "").replace(/\D+/g, "");
+const nartFmt = d => d.length === 12 ? `${d.slice(0, 5)}-${d.slice(5, 10)}-${d.slice(10)}` : d;
+
+/* --- master data: fișierul din repo (masterdata.json) sau versiunea încărcată de admin în Firestore (masterdata/*) --- */
+state.md = new Map(); state.mdInfo = { source: "", count: 0, updatedAt: "", updatedBy: "" };
+function mdLookup(v) { const d = nartDigits(v); return d ? state.md.get(d) || null : null; }
+function mdApply(items, info) {
+  state.md = new Map(items.map(i => [String(i[0]), { name: i[1], ean: i[2] || "" }]));
+  state.mdInfo = { ...info, count: state.md.size };
+  renderMdBox();
+}
+async function loadMasterData() {
+  // 1) Firestore (dacă adminul a încărcat o versiune nouă)
+  try {
+    const meta = await getDoc(doc(db, "masterdata", "meta"));
+    if (meta.exists() && meta.data().chunks > 0) {
+      const m = meta.data(); const items = [];
+      for (let i = 0; i < m.chunks; i++) { const c = await getDoc(doc(db, "masterdata", "chunk" + i)); if (c.exists()) items.push(...JSON.parse(c.data().data)); }
+      if (items.length) { mdApply(items, { source: "încărcat în aplicație", updatedAt: m.updatedAt, updatedBy: m.updatedBy, file: m.file || "" }); return; }
+    }
+  } catch (e) { console.warn("masterdata firestore:", e); }
+  // 2) fișierul livrat cu aplicația
+  try {
+    const r = await fetch("masterdata.json", { cache: "no-cache" }); const j = await r.json();
+    mdApply(j.items, { source: "fișierul aplicației", updatedAt: j.updatedAt, updatedBy: "", file: j.source || "" });
+  } catch (e) { showMsg("Master data nu s-a putut încărca: " + errText(e)); }
+}
+function renderMdBox() {
+  $("#mdCount").textContent = state.mdInfo.count ? state.mdInfo.count.toLocaleString("ro-RO") : "–";
+  $("#mdInfo").textContent = state.mdInfo.count ? `${state.mdInfo.file ? state.mdInfo.file + " · " : ""}${state.mdInfo.source}${state.mdInfo.updatedAt ? " · " + (typeof state.mdInfo.updatedAt === "number" ? fmtDT(state.mdInfo.updatedAt) : state.mdInfo.updatedAt) : ""}${state.mdInfo.updatedBy ? " · " + state.mdInfo.updatedBy : ""}` : "se încarcă…";
+  $("#mdUploadLbl").classList.toggle("hidden", !isAdmin());
+}
+$("#mdDownload").addEventListener("click", async () => {
+  try {
+    const X = await lib("xlsx");
+    const rows = [["NART", "DESCRIPTION", "EAN"], ...[...state.md.entries()].map(([n, v]) => [n, v.name, v.ean])];
+    const ws = X.utils.aoa_to_sheet(rows); ws["!cols"] = [{ wch: 14 }, { wch: 48 }, { wch: 16 }];
+    const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, ws, "Master data");
+    X.writeFile(wb, `MasterData_copacking_${todayStr()}.xlsx`);
+  } catch (e) { showMsg(errText(e)); }
+});
+$("#mdUpload").addEventListener("change", async () => {
+  const f = $("#mdUpload").files && $("#mdUpload").files[0]; if (!f) return;
+  try {
+    const X = await lib("xlsx");
+    const wb = X.read(await f.arrayBuffer(), { type: "array" });
+    const ws = wb.Sheets[wb.SheetNames.find(n => /master/i.test(n)) || wb.SheetNames[0]];
+    const rows = X.utils.sheet_to_json(ws, { header: 1, defval: "" });
+    const hdr = (rows[0] || []).map(h => String(h).trim().toUpperCase());
+    const iN = hdr.indexOf("NART"), iD = hdr.indexOf("DESCRIPTION"), iE = hdr.indexOf("EAN");
+    if (iN < 0 || iD < 0) throw new Error("Fișierul trebuie să aibă coloanele NART și DESCRIPTION (am găsit: " + hdr.filter(Boolean).join(", ") + ").");
+    const seen = new Set(), items = [];
+    for (const r of rows.slice(1)) { const n = nartDigits(r[iN]), d = String(r[iD] || "").trim(); if (!n || !d || seen.has(n)) continue; seen.add(n); items.push([n, d, iE >= 0 ? nartDigits(r[iE]) : ""]); }
+    if (items.length < 10) throw new Error("Fișierul conține prea puține articole (" + items.length + ").");
+    if (!(await confirmDelete(`Master data va fi înlocuit cu ${items.length.toLocaleString("ro-RO")} articole din „${f.name}”, pentru toate dispozitivele. Introdu codul de confirmare.`))) return;
+    const CH = 600, chunks = Math.ceil(items.length / CH);
+    for (let i = 0; i < chunks; i++) await setDoc(doc(db, "masterdata", "chunk" + i), { data: JSON.stringify(items.slice(i * CH, (i + 1) * CH)) });
+    await setDoc(doc(db, "masterdata", "meta"), { chunks, count: items.length, updatedAt: Date.now(), updatedBy: state.profile.name, file: f.name });
+    mdApply(items, { source: "încărcat în aplicație", updatedAt: Date.now(), updatedBy: state.profile.name, file: f.name });
+    showMsg(`Master data actualizat: ${items.length.toLocaleString("ro-RO")} articole.`, "info");
+  } catch (e) { showMsg("Master data nu a fost încărcat: " + errText(e)); }
+  finally { $("#mdUpload").value = ""; }
+});
+
+/* --- căutare NART în câmpuri --- */
+function bindNart(inputSel, nameSel) {
+  const inp = $(inputSel), out = $(nameSel);
+  const upd = () => {
+    const d = nartDigits(inp.value);
+    if (!d) { out.textContent = ""; out.className = "nartname"; return null; }
+    const m = mdLookup(d);
+    if (m) { out.textContent = `${nartFmt(d)} · ${m.name}`; out.className = "nartname ok"; return m; }
+    out.textContent = d.length >= 12 ? `NART ${nartFmt(d)} nu există în master data – încarcă un master data nou (admin).` : "se caută…"; out.className = "nartname" + (d.length >= 12 ? " bad" : ""); return null;
+  };
+  inp.addEventListener("input", upd);
+  return upd;
+}
+const cfLookup = bindNart("#cfNart", "#cfName"), cpLookup = bindNart("#cpNart", "#cpName"), csLookup = bindNart("#csNart", "#csName");
+
+/* --- certificate (colecția certificates) --- */
+state.certs = []; state.cert = null; state.certStep = 1; state.certFilter = "all"; state.certPhotoIdx = null;
+function newCert(from = {}) {
+  return { id: null, status: "draft", nart: from.nart || "", name: from.name || "", batches: from.batches || [], packaging: [], products: [], photos: {}, poSid: from.poSid || null, po: from.po || "",
+    createdBy: state.profile.name, createdUid: state.user.uid, createdAt: Date.now(), updatedAt: Date.now(), generatedAt: null, generatedBy: "", signer: "" };
+}
+function subscribeCerts() {
+  if (state.unsub.certs) return;
+  const q = query(collection(db, "certificates"), orderBy("createdAt", "desc"), limit(500));
+  state.unsub.certs = onSnapshot(q, snap => {
+    if (!state.user) return;
+    state.certs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    if (state.view === "certificat") renderCertHome();
+  }, err => showMsg("Eroare la citirea certificatelor: " + errText(err)));
+}
+let certSaveT = null;
+function saveCert(now = false) {
+  const c = state.cert; if (!c) return Promise.resolve();
+  c.updatedAt = Date.now();
+  const run = () => { const { id, ...data } = c; return setDoc(doc(db, "certificates", id), data, { merge: true }).then(() => { $("#certSaved").textContent = "salvat " + fmtTime(Date.now()); }).catch(e => showMsg("Salvarea certificatului a eșuat: " + errText(e))); };
+  if (!c.id) c.id = doc(collection(db, "certificates")).id;
+  clearTimeout(certSaveT);
+  if (now) return run();
+  certSaveT = setTimeout(run, 600); return Promise.resolve();
+}
+function openCert(c) {
+  state.cert = c; state.certStep = c.status === "done" ? 5 : 1;
+  $("#certHome").classList.add("hidden"); $("#certWizard").classList.remove("hidden");
+  $("#certSaved").textContent = c.id ? "" : "nesalvat încă";
+  showCertStep(state.certStep);
+}
+function closeCert() { state.cert = null; $("#certWizard").classList.add("hidden"); $("#certHome").classList.remove("hidden"); renderCertHome(); }
+$("#certBack").addEventListener("click", closeCert);
+$("#certNew").addEventListener("click", () => openCert(newCert()));
+$("#certFromPo").addEventListener("change", () => {
+  const sid = $("#certFromPo").value; if (!sid) return;
+  const p = state.pos.find(x => x.sid === sid); $("#certFromPo").value = "";
+  if (!p) return;
+  const m = mdLookup(p.art);
+  openCert(newCert({ nart: nartDigits(p.art), name: m ? m.name : "", batches: [], poSid: p.sid, po: p.po }));
+  if (!m && nartDigits(p.art)) showMsg(`Articolul ${p.art} din PO nu există în master data – verifică NART-ul.`, "warn");
+});
+$("#certFilters").addEventListener("click", e => { const b = e.target.closest("button[data-f]"); if (!b) return; state.certFilter = b.dataset.f; $$("#certFilters button").forEach(x => x.classList.toggle("active", x === b)); renderCertHome(); });
+$("#certSearch").addEventListener("input", renderCertHome);
+function certPhotoStats(c) {
+  let need = 0, have = 0, total = 0;
+  CERT_PHOTOS.forEach((p, i) => { const n = (c.photos && c.photos[i] || []).length; total += n; if (!p.opt) { need++; if (n) have++; } });
+  return { need, have, total };
+}
+function renderCertHome() {
+  if (state.view !== "certificat") return;
+  // PO-uri pentru pornire
+  const sel = $("#certFromPo"); const cur = sel.value; sel.textContent = ""; sel.append(el("option", { value: "" }, "… sau pornește dintr-un PO"));
+  for (const p of state.pos.slice(0, 60)) sel.append(el("option", { value: p.sid }, `PO ${p.po} · ${p.art}${p.end ? " (închis)" : " (activ)"}`));
+  sel.value = cur;
+  const s = $("#certSearch").value.trim().toLowerCase();
+  const list = state.certs.filter(c => (state.certFilter === "all" || c.status === state.certFilter) && (!s || [c.nart, nartFmt(c.nart || ""), c.name, c.createdBy, c.po, ...(c.batches || []).map(b => b.batch)].some(v => String(v || "").toLowerCase().includes(s))));
+  $("#certInfo").textContent = `${list.length} certificate`;
+  const box = $("#certList"); box.textContent = "";
+  if (!list.length) { box.append(el("div", { class: "empty" }, "Niciun certificat. Apasă „Certificat nou”.")); return; }
+  for (const c of list) {
+    const st = certPhotoStats(c);
+    const row = el("div", { class: "c" },
+      el("div", { class: "ci" }, el("b", {}, c.nart ? nartFmt(c.nart) : "(fără NART)"), ` · ${c.name || ""}`,
+        el("small", {}, [(c.batches || []).length ? "lot " + c.batches.map(b => b.batch).join(", ") : "fără lot", c.po ? "PO " + c.po : "", `${st.total} poze (${st.have}/${st.need} obligatorii)`, `${c.createdBy} · ${fmtDT(c.createdAt)}`, c.status === "done" ? `generat ${fmtDT(c.generatedAt)} de ${c.generatedBy}` : ""].filter(Boolean).join(" · "))),
+      el("span", { class: "status " + (c.status === "done" ? "done" : "run") }, c.status === "done" ? "Generat" : "În lucru"),
+      el("button", { type: "button", class: "btn small", onclick: () => openCert(JSON.parse(JSON.stringify(c))) }, c.status === "done" ? "Deschide / regenerează" : "Continuă"));
+    box.append(row);
+  }
+}
+
+/* --- pași --- */
+function showCertStep(n) {
+  state.certStep = n;
+  for (let i = 1; i <= 5; i++) $("#cstep" + i).classList.toggle("hidden", i !== n);
+  $$("#certSteps span").forEach(sp => { const s = Number(sp.dataset.s); sp.classList.toggle("on", s === n); sp.classList.toggle("ok", s < n); });
+  if (n === 1) renderStep1(); if (n === 2) renderRows("packaging"); if (n === 3) renderRows("products"); if (n === 4) renderPhotos(); if (n === 5) renderSummary();
+  window.scrollTo(0, 0);
+}
+$("#certSteps").addEventListener("click", e => { const sp = e.target.closest("span[data-s]"); if (!sp || !state.cert) return; const s = Number(sp.dataset.s); if (s > 1 && !step1Valid(true)) return; showCertStep(s); });
+function renderStep1() {
+  const c = state.cert; $("#cfNart").value = c.nart ? nartFmt(c.nart) : ""; cfLookup();
+  const box = $("#cfBatches"); box.textContent = "";
+  c.batches.forEach((b, i) => box.append(el("div", { class: "r" }, el("div", { class: "info" }, el("b", {}, `Lot ${b.batch}`), el("small", {}, `${b.qty} buc`)),
+    el("button", { type: "button", class: "btn small", onclick: () => { c.batches.splice(i, 1); saveCert(); renderStep1(); } }, "✕"))));
+}
+function step1Valid(quiet = false) {
+  const c = state.cert; const d = nartDigits($("#cfNart").value); const m = mdLookup(d);
+  if (!d || !m) { if (!quiet) showMsg(d ? `NART ${nartFmt(d)} nu există în master data.` : "Introdu NART-ul articolului finit."); return false; }
+  c.nart = d; c.name = m.name;
+  // lot neadăugat încă, dar completat → îl adăugăm automat
+  if ($("#cfBatch").value.trim() && Number($("#cfQty").value) > 0) addBatch();
+  if (!c.batches.length) { if (!quiet) showMsg("Adaugă cel puțin un lot cu cantitatea lui."); return false; }
+  return true;
+}
+function addBatch() {
+  const b = $("#cfBatch").value.trim(), q = Math.floor(Number($("#cfQty").value));
+  if (!b) return showMsg("Introdu lotul.");
+  if (!(q > 0)) return showMsg("Introdu cantitatea lotului.");
+  state.cert.batches.push({ batch: b, qty: q }); $("#cfBatch").value = ""; $("#cfQty").value = ""; saveCert(); renderStep1(); $("#cfBatch").focus();
+}
+$("#cfAddBatch").addEventListener("click", addBatch);
+$("#cfNart").addEventListener("change", () => { const m = cfLookup(); if (m) { state.cert.nart = nartDigits($("#cfNart").value); state.cert.name = m.name; saveCert(); } });
+$("#cfNext").addEventListener("click", () => { if (step1Valid()) { saveCert(); showCertStep(2); } });
+
+function renderRows(kind) {
+  const c = state.cert, box = $(kind === "packaging" ? "#cpRows" : "#csRows"); box.textContent = "";
+  if (!c[kind].length) box.append(el("div", { class: "muted", style: "font-size:14px" }, kind === "packaging" ? "Niciun material adăugat încă." : "Niciun produs adăugat încă."));
+  c[kind].forEach((r, i) => box.append(el("div", { class: "r" }, el("div", { class: "info" }, el("b", {}, `${nartFmt(r.nart)} · ${r.name}`), el("small", {}, `${r.batch ? "lot " + r.batch + " · " : ""}${r.qty} ${kind === "packaging" ? "buc" : "buc folosite"}`)),
+    el("button", { type: "button", class: "btn small", onclick: () => { c[kind].splice(i, 1); saveCert(); renderRows(kind); } }, "✕"))));
+}
+function addRow(kind) {
+  const P = kind === "packaging" ? { n: "#cpNart", b: "#cpBatch", q: "#cpQty", look: cpLookup } : { n: "#csNart", b: "#csBatch", q: "#csQty", look: csLookup };
+  const d = nartDigits($(P.n).value), m = mdLookup(d), b = $(P.b).value.trim(), q = Math.floor(Number($(P.q).value));
+  if (!d) return showMsg("Introdu NART-ul.") || false;
+  if (!m) return showMsg(`NART ${nartFmt(d)} nu există în master data – încarcă un master data nou.`) || false;
+  if (kind === "products" && !b) return showMsg("Introdu lotul produsului.") || false;
+  if (!(q > 0)) return showMsg("Introdu cantitatea.") || false;
+  state.cert[kind].push({ nart: d, name: m.name, batch: b, qty: q });
+  $(P.n).value = ""; $(P.b).value = ""; $(P.q).value = ""; P.look(); saveCert(); renderRows(kind); $(P.n).focus(); return true;
+}
+$("#cpAdd").addEventListener("click", () => addRow("packaging"));
+$("#csAdd").addEventListener("click", () => addRow("products"));
+function finishRows(kind, next) {
+  const P = kind === "packaging" ? "#cpNart" : "#csNart";
+  if (nartDigits($(P).value) && !addRow(kind)) return;                  // rând început dar neadăugat
+  if (!state.cert[kind].length) return showMsg(kind === "packaging" ? "Adaugă cel puțin un material de ambalare." : "Adaugă cel puțin un produs standard folosit.");
+  saveCert(); showCertStep(next);
+}
+$("#cpNext").addEventListener("click", () => finishRows("packaging", 3));
+$("#csNext").addEventListener("click", () => finishRows("products", 4));
+$("#cpPrev").addEventListener("click", () => showCertStep(1));
+$("#csPrev").addEventListener("click", () => showCertStep(2));
+$("#cphPrev").addEventListener("click", () => showCertStep(3));
+$("#cgPrev").addEventListener("click", () => showCertStep(4));
+
+/* --- poze --- */
+async function processCertImage(file) {
+  const bmp = await loadBitmap(file);
+  const w = bmp.width, h = bmp.height; let maxSide = CERT_PHOTO_MAX_SIDE; const maxLen = CERT_PHOTO_MAX_KB * 1024;
+  let c, full, q;
+  for (let a = 0; a < 6; a++) {
+    const s = Math.min(1, maxSide / Math.max(w, h));
+    c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w * s)); c.height = Math.max(1, Math.round(h * s));
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    q = 0.78; full = c.toDataURL("image/jpeg", q);
+    while (full.length > maxLen && q > 0.45) { q = Math.round((q - 0.05) * 100) / 100; full = c.toDataURL("image/jpeg", q); }
+    if (full.length <= maxLen) break; maxSide = Math.round(maxSide * 0.85);
+  }
+  const ts = Math.min(1, 160 / Math.max(c.width, c.height));
+  const t = document.createElement("canvas"); t.width = Math.max(1, Math.round(c.width * ts)); t.height = Math.max(1, Math.round(c.height * ts));
+  t.getContext("2d").drawImage(c, 0, 0, t.width, t.height);
+  if (bmp.close) bmp.close();
+  return { full, thumb: t.toDataURL("image/jpeg", 0.6), w: c.width, h: c.height };
+}
+function renderPhotos() {
+  const c = state.cert, box = $("#cphList"); box.textContent = "";
+  const st = certPhotoStats(c);
+  $("#cphCount").textContent = `${st.have}/${st.need} obligatorii · ${st.total} poze în total`;
+  $("#cphBar").style.width = Math.round(st.have / st.need * 100) + "%";
+  CERT_PHOTOS.forEach((p, i) => {
+    const list = (c.photos && c.photos[i]) || [];
+    const item = el("div", { class: "photo-item " + (list.length ? "done" : (p.opt ? "" : "need")) },
+      el("h3", {}, `${i + 1}. ${p.en}`, el("span", { class: "req" + (p.opt ? " opt" : "") }, p.opt ? "opțional" : "obligatoriu")),
+      el("div", { class: "ro" }, p.ro));
+    const th = el("div", { class: "thumbs" });
+    const lbList = list.map(x => ({ asset: x.asset, url: x.url, caption: `${i + 1}. ${p.en} / ${p.ro}` }));
+    list.forEach((x, k) => {
+      const img = el("img", { src: x.url, alt: "" }); img.addEventListener("click", () => openLightbox(null, null, null, lbList, k));
+      const del = el("button", { type: "button", title: "Șterge poza" }, "✕");
+      del.addEventListener("click", () => { c.photos[i].splice(k, 1); if (x.asset) deleteDoc(doc(db, "photos", x.asset)).catch(() => {}); saveCert(); renderPhotos(); });
+      th.append(el("div", { class: "th" }, img, del));
+    });
+    item.append(th);
+    if (list.length < 3) {
+      const cam = el("button", { type: "button", class: "btn primary" }, "📷 Fă poză"), gal = el("button", { type: "button", class: "btn" }, "🖼 Din galerie");
+      cam.addEventListener("click", () => { state.certPhotoIdx = i; $("#certCam").value = ""; $("#certCam").click(); });
+      gal.addEventListener("click", () => { state.certPhotoIdx = i; $("#certGal").value = ""; $("#certGal").click(); });
+      item.append(el("div", { class: "actions" }, cam, gal));
+    } else item.append(el("small", { class: "muted" }, "Maxim 3 poze pe punct."));
+    box.append(item);
+  });
+}
+async function addCertPhotos(files) {
+  const i = state.certPhotoIdx, c = state.cert; if (i == null || !c || !files || !files.length) return;
+  c.photos[i] = c.photos[i] || [];
+  showMsg(`Se procesează ${files.length} poz${files.length === 1 ? "ă" : "e"}…`, "info");
+  for (const f of [...files].slice(0, 3 - c.photos[i].length)) {
+    try {
+      const img = await processCertImage(f);
+      const pref = doc(collection(db, "photos"));
+      fire(setDoc(pref, { data: img.full, ts: Date.now(), uid: state.user.uid, cert: c.id || "", po: c.po || "", sid: "" }));
+      state.photoCache.set(pref.id, img.full);
+      c.photos[i].push({ asset: pref.id, url: img.thumb, w: img.w, h: img.h, ts: Date.now(), by: state.profile.name, bytes: img.full.length });
+    } catch (e) { showMsg("Poza nu a putut fi procesată: " + errText(e)); }
+  }
+  saveCert(); renderPhotos(); hideMsg();
+}
+$("#certCam").addEventListener("change", () => addCertPhotos($("#certCam").files));
+$("#certGal").addEventListener("change", () => addCertPhotos($("#certGal").files));
+$("#cphNext").addEventListener("click", () => {
+  const st = certPhotoStats(state.cert);
+  if (st.have < st.need) return showMsg(`Mai lipsesc ${st.need - st.have} poze obligatorii.`);
+  saveCert(); showCertStep(5);
+});
+
+/* --- rezumat + generare --- */
+function certSigner() { return (state.settings && state.settings.certSigner) || CFG.certSigner || "Bogdan Porumbel"; }
+function renderSummary() {
+  const c = state.cert, s = $("#cSummary"); s.textContent = "";
+  const tbl = (rows) => { const t = el("table", { class: "t" }); for (const r of rows) t.append(el("tr", {}, ...r.map((v, i) => el(i === 0 ? "th" : "td", { style: i === 0 ? "width:40%;text-align:left;background:var(--bg)" : "" }, v)))); return el("div", { class: "tablewrap", style: "margin:6px 0 10px" }, t); };
+  s.append(el("h3", {}, "Produs finit"), tbl([["NART", nartFmt(c.nart)], ["Denumire", c.name], ["Lot(uri)", c.batches.map(b => b.batch).join(", ")], ["Cantități", c.batches.map(b => `${b.batch}: ${b.qty} buc`).join(" · ")]]));
+  s.append(el("h3", {}, "Materiale de ambalare"), tbl(c.packaging.map(r => [nartFmt(r.nart) + " · " + r.name, `${r.batch ? "lot " + r.batch + " · " : ""}${r.qty} buc`])));
+  s.append(el("h3", {}, "Produse standard folosite"), tbl(c.products.map(r => [nartFmt(r.nart) + " · " + r.name, `lot ${r.batch} · ${r.qty} buc`])));
+  const st = certPhotoStats(c);
+  s.append(el("h3", {}, "Poze"), el("p", {}, `${st.total} poze · ${st.have}/${st.need} obligatorii` + (st.have < st.need ? " – lipsesc poze obligatorii!" : "")));
+  s.append(el("p", { class: "muted" }, `Semnatar: ${certSigner()} · data: ${new Date().toLocaleDateString("ro-RO")}` + (c.generatedAt ? ` · generat anterior: ${fmtDT(c.generatedAt)} de ${c.generatedBy}` : "")));
+  $("#certDelete").classList.toggle("hidden", !isAdmin() || !c.id);
+}
+$("#certDelete").addEventListener("click", async () => {
+  const c = state.cert; if (!c || !c.id) return;
+  if (!(await confirmDelete(`Certificatul pentru ${nartFmt(c.nart)} (${c.name}) va fi șters împreună cu toate pozele lui.`))) return;
+  try {
+    const jobs = []; for (const k of Object.keys(c.photos || {})) for (const x of c.photos[k]) if (x.asset) jobs.push(deleteDoc(doc(db, "photos", x.asset)).catch(() => {}));
+    jobs.push(deleteDoc(doc(db, "certificates", c.id))); await Promise.all(jobs);
+    showMsg("Certificatul a fost șters.", "info"); closeCert();
+  } catch (e) { showMsg("Ștergerea a eșuat: " + errText(e)); }
+});
+
+/* modelul comun al certificatului (folosit și de Word, și de PDF) */
+async function fullPhoto(x) {
+  if (state.photoCache.has(x.asset)) return state.photoCache.get(x.asset);
+  const snap = await getDoc(doc(db, "photos", x.asset)); if (!snap.exists()) return x.url;
+  const d = snap.data().data; state.photoCache.set(x.asset, d); return d;
+}
+async function buildCertModel() {
+  const c = state.cert; const st = certPhotoStats(c);
+  if (st.have < st.need) throw new Error(`Lipsesc ${st.need - st.have} poze obligatorii.`);
+  const photos = [];
+  for (let i = 0; i < CERT_PHOTOS.length; i++) for (const x of (c.photos[i] || [])) photos.push({ idx: i + 1, en: CERT_PHOTOS[i].en, ro: CERT_PHOTOS[i].ro, data: await fullPhoto(x), w: x.w || 4, h: x.h || 3 });
+  const now = new Date();
+  return { c, photos, date: `${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()}`, signer: certSigner(), fileBase: `CoA_${nartFmt(c.nart)}_${c.batches.map(b => b.batch).join("-")}_${todayStr()}` };
+}
+function markGenerated() { const c = state.cert; c.status = "done"; c.generatedAt = Date.now(); c.generatedBy = state.profile.name; c.signer = certSigner(); saveCert(true); renderSummary(); }
+const b64ToU8 = b64 => { const bin = atob(b64.split(",").pop()); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; };
+function saveBlob(blob, name) { const a = el("a", { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); }
+
+/* ---------- WORD (.docx) ---------- */
+async function genDocx() {
+  const D = await lib("docx"); const M = await buildCertModel();
+  const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, ImageRun, Header, Footer, AlignmentType, WidthType, BorderStyle, PageBreak, VerticalAlign, HeightRule } = D;
+  const FONT = "Arial", BLUE = "000000";
+  const run = (t, o = {}) => new TextRun({ text: t, font: FONT, size: o.size || 18, bold: !!o.bold, italics: !!o.it, color: o.color, highlight: o.hl });
+  const par = (t, o = {}) => new Paragraph({ alignment: o.align, spacing: { before: o.before || 0, after: o.after || 60 }, children: Array.isArray(t) ? t : [run(t, o)] });
+  const bi = (pair, o = {}) => [run(pair[0], o), run("  /  " + pair[1], { ...o, bold: false, it: true, size: (o.size || 18) - 2, color: "444444" })];
+  const border = { style: BorderStyle.SINGLE, size: 4, color: "000000" };
+  const borders = { top: border, bottom: border, left: border, right: border };
+  const cell = (children, w, o = {}) => new TableCell({ width: { size: w, type: WidthType.DXA }, borders, verticalAlign: VerticalAlign.CENTER, shading: o.shade ? { fill: o.shade } : undefined, margins: { top: 40, bottom: 40, left: 80, right: 80 }, children: Array.isArray(children) ? children : [par(children, { after: 0, ...o })] });
+  const hdrCell = (pair, w, shade) => cell([new Paragraph({ spacing: { after: 0 }, children: bi(pair, { bold: true }) })], w, { shade });
+  const W = 9626;  // lățimea utilă (A4 – margini 2 cm)
+  // produs finit
+  const fin = new Table({ width: { size: W, type: WidthType.DXA }, rows: [
+    new TableRow({ children: [hdrCell(CERT_T.nart, 3600), cell(nartFmt(M.c.nart), W - 3600)] }),
+    new TableRow({ children: [hdrCell(CERT_T.name, 3600), cell(M.c.name, W - 3600)] }),
+    new TableRow({ children: [hdrCell(CERT_T.batch, 3600), cell(M.c.batches.map(b => b.batch).join(", "), W - 3600)] }),
+    new TableRow({ children: [hdrCell(CERT_T.bqty, 3600), cell(M.c.batches.map(b => `${b.batch}: ${b.qty}`).join(";  "), W - 3600)] })
+  ] });
+  const listTable = (head, rows, star) => {
+    const cols = [3700, 2300, 2000, W - 8000];
+    const sh = star ? "FFFF00" : undefined;
+    const trs = [new TableRow({ tableHeader: true, children: [hdrCell(head, cols[0], sh), hdrCell(CERT_T.colNart, cols[1], sh), hdrCell(star ? CERT_T.colBatchStar : CERT_T.colBatch, cols[2], sh), hdrCell(CERT_T.colAmount, cols[3], sh)] })];
+    for (const r of rows) trs.push(new TableRow({ children: [cell(r.name, cols[0]), cell(nartFmt(r.nart), cols[1]), cell(r.batch || "", cols[2]), cell(String(r.qty), cols[3])] }));
+    for (let i = rows.length; i < 3; i++) trs.push(new TableRow({ children: cols.map(w => cell("", w)) }));
+    return new Table({ width: { size: W, type: WidthType.DXA }, rows: trs });
+  };
+  const picRows = CERT_PHOTOS.map((p, i) => new TableRow({ children: [cell(`${i + 1}.`, 500), cell([new Paragraph({ spacing: { after: 0 }, children: bi([p.en, p.ro]) })], W - 500 - 900), cell((M.c.photos[i] || []).length ? "✔" : (p.opt ? "n/a" : ""), 900, { align: AlignmentType.CENTER })] }));
+  const picTable = new Table({ width: { size: W, type: WidthType.DXA }, rows: picRows });
+  // pagini de poze: 4 pe pagină (2 × 2)
+  const cellW = Math.floor(W / 2), maxWpt = 230, maxHpt = 250;   // puncte (1/72 in)
+  const photoCells = M.photos.map(ph => {
+    const r = ph.w / ph.h; let wpt = maxWpt, hpt = wpt / r; if (hpt > maxHpt) { hpt = maxHpt; wpt = hpt * r; }
+    return new TableCell({ width: { size: cellW, type: WidthType.DXA }, borders: { top: { style: BorderStyle.NONE }, bottom: { style: BorderStyle.NONE }, left: { style: BorderStyle.NONE }, right: { style: BorderStyle.NONE } }, margins: { top: 60, bottom: 120, left: 60, right: 60 },
+      children: [new Paragraph({ spacing: { after: 40 }, children: [run(`${ph.idx}. ${ph.en}`, { bold: true, size: 16 }), run(" / " + ph.ro, { it: true, size: 14, color: "444444" })] }),
+        new Paragraph({ alignment: AlignmentType.CENTER, children: [new ImageRun({ data: b64ToU8(ph.data), transformation: { width: Math.round(wpt * 96 / 72), height: Math.round(hpt * 96 / 72) } })] })] });
+  });
+  const photoBlocks = [];
+  for (let i = 0; i < photoCells.length; i += 4) {
+    const quad = photoCells.slice(i, i + 4); while (quad.length < 4) quad.push(new TableCell({ width: { size: cellW, type: WidthType.DXA }, borders: { top: { style: BorderStyle.NONE }, bottom: { style: BorderStyle.NONE }, left: { style: BorderStyle.NONE }, right: { style: BorderStyle.NONE } }, children: [par("")] }));
+    photoBlocks.push(new Paragraph({ children: [new PageBreak()] }), new Table({ width: { size: W, type: WidthType.DXA }, rows: [new TableRow({ children: quad.slice(0, 2) }), new TableRow({ children: quad.slice(2, 4) })] }));
+  }
+  const logo = new ImageRun({ data: b64ToU8(CERT_LOGO), transformation: { width: 106, height: 27 } });
+  const docx = new Document({ styles: { default: { document: { run: { font: FONT, size: 18 } } } }, sections: [{
+    properties: { page: { size: { width: 11906, height: 16838 }, margin: { top: 284, right: 1140, bottom: 567, left: 1140, header: 709, footer: 709 } } },
+    headers: { default: new Header({ children: [new Paragraph({ children: [logo] }), new Paragraph({ border: { bottom: { style: BorderStyle.SINGLE, size: 12, color: "000000", space: 1 } }, spacing: { after: 120 }, children: [run(CERT_T.region, { size: 16 })] })] }) },
+    footers: { default: new Footer({ children: [new Paragraph({ alignment: AlignmentType.LEFT, children: [run(CERT_T.footer, { size: 14, color: "444444" })] })] }) },
+    children: [
+      par(bi(CERT_T.title, { bold: true, size: 20 }), { align: AlignmentType.CENTER, before: 120, after: 200 }),
+      par(bi(CERT_T.finished, { bold: true }), { after: 80 }), fin,
+      par(bi(CERT_T.pack, { bold: true, hl: "yellow" }), { before: 240, after: 80 }), listTable(CERT_T.packUsed, M.c.packaging, true), par(bi(CERT_T.ifAppl, { size: 16 }), { after: 120 }),
+      par(bi(CERT_T.assort, { bold: true }), { before: 200, after: 80 }), listTable(CERT_T.stdUsed, M.c.products, false),
+      par(bi(CERT_T.picture, { bold: true }), { before: 240, after: 80 }), picTable,
+      ...photoBlocks,
+      new Paragraph({ children: [new PageBreak()] }),
+      par(CERT_T.confirm[0], { bold: true, before: 200, after: 80 }), par(CERT_T.confirm[1], { it: true, size: 16, after: 300 }),
+      par(CERT_T.checked[0], { bold: true, after: 40 }), par(CERT_T.checked[1], { it: true, size: 16, after: 200 }),
+      par(`${M.signer}  ${M.date}`, { bold: true, after: 40 }), par(bi(CERT_T.dateIssue, { size: 16 }), { after: 600 }),
+      par("_______________________________", { after: 40 }), par(bi(CERT_T.sign, { size: 16 }))
+    ]
+  }] });
+  const blob = await Packer.toBlob(docx);
+  saveBlob(blob, M.fileBase + ".docx"); markGenerated();
+  showMsg("Certificatul Word a fost generat.", "info");
+}
+
+/* ---------- PDF (jsPDF + autoTable) ---------- */
+let pdfFonts = null;
+async function genPdf() {
+  const { jsPDF } = await lib("jspdf"); await lib("autotable"); const M = await buildCertModel();
+  if (!pdfFonts) {
+    try { pdfFonts = { r: await fetchBase64("vendor/DejaVuSans.ttf"), b: await fetchBase64("vendor/DejaVuSans-Bold.ttf") }; } catch (e) { pdfFonts = null; }
+  }
+  const pdf = new jsPDF({ unit: "mm", format: "a4" });
+  let F = "helvetica";
+  if (pdfFonts) { pdf.addFileToVFS("DejaVuSans.ttf", pdfFonts.r); pdf.addFont("DejaVuSans.ttf", "DejaVu", "normal"); pdf.addFileToVFS("DejaVuSans-Bold.ttf", pdfFonts.b); pdf.addFont("DejaVuSans-Bold.ttf", "DejaVu", "bold"); F = "DejaVu"; }
+  const L = 20, R = 190, PW = R - L; let y;
+  const drawChrome = () => { pdf.addImage(CERT_LOGO, "PNG", L, 8, 28, 7); pdf.setFont(F, "normal"); pdf.setFontSize(7); pdf.setTextColor(0); pdf.text(CERT_T.region, L, 18.5); pdf.setLineWidth(0.4); pdf.line(L, 20.5, R, 20.5); pdf.setFontSize(6.5); pdf.setTextColor(90); pdf.text(CERT_T.footer, L, 290); pdf.setTextColor(0); };
+  const header = () => { drawChrome(); y = 27; };
+  const footer = () => {};
+  const newPage = () => { pdf.addPage(); header(); };
+  const txt = (t, o = {}) => { pdf.setFont(F, o.bold ? "bold" : "normal"); pdf.setFontSize(o.size || 9); pdf.setTextColor(o.gray ? 70 : 0); const lines = pdf.splitTextToSize(t, o.w || PW); pdf.text(lines, o.x || L, y, { align: o.align }); y += lines.length * (o.size || 9) * 0.42 + (o.after ?? 1.5); pdf.setTextColor(0); };
+  const bi = (pair, o = {}) => { txt(pair[0], { ...o, after: 0.2 }); txt(pair[1], { size: (o.size || 9) - 1.5, gray: true, after: o.after ?? 2 }); };
+  const tbl = (head, body, colW, opt = {}) => {
+    pdf.autoTable({ startY: y, margin: { left: L, right: 210 - R }, head: head ? [head] : undefined, body, theme: "grid", styles: { font: F, fontSize: 8, cellPadding: 1.2, lineColor: [0, 0, 0], lineWidth: 0.2, textColor: 0, valign: "middle" }, headStyles: { fillColor: opt.yellow ? [255, 255, 0] : [255, 255, 255], textColor: 0, fontStyle: "bold" }, columnStyles: Object.fromEntries(colW.map((w, i) => [i, { cellWidth: w, fontStyle: opt.boldFirst && i === 0 ? "bold" : "normal" }])), margin: { left: L, right: 210 - R, top: 26, bottom: 14 }, rowPageBreak: "avoid", didDrawPage: d => { if (d.pageNumber > 1) drawChrome(); } });
+    y = pdf.lastAutoTable.finalY + 3;
+  };
+  const both = pair => `${pair[0]}\n${pair[1]}`;
+  header();
+  pdf.setFont(F, "bold"); pdf.setFontSize(10); pdf.text(CERT_T.title[0], 105, y, { align: "center" }); y += 4.5; pdf.setFontSize(8); pdf.setFont(F, "normal"); pdf.setTextColor(70); pdf.text(CERT_T.title[1], 105, y, { align: "center" }); pdf.setTextColor(0); y += 8;
+  bi(CERT_T.finished, { bold: true });
+  tbl(null, [[both(CERT_T.nart), nartFmt(M.c.nart)], [both(CERT_T.name), M.c.name], [both(CERT_T.batch), M.c.batches.map(b => b.batch).join(", ")], [both(CERT_T.bqty), M.c.batches.map(b => `${b.batch}: ${b.qty}`).join(";  ")]], [62, PW - 62], { boldFirst: true });
+  y += 3; bi(CERT_T.pack, { bold: true });
+  const pad3 = rows => { const out = rows.map(r => [r.name, nartFmt(r.nart), r.batch || "", String(r.qty)]); while (out.length < 3) out.push(["", "", "", ""]); return out; };
+  tbl([both(CERT_T.packUsed), "NART", both(CERT_T.colBatchStar), both(CERT_T.colAmount)], pad3(M.c.packaging), [64, 40, 34, PW - 138], { yellow: true });
+  txt(`${CERT_T.ifAppl[0]}  /  ${CERT_T.ifAppl[1]}`, { size: 7.5, gray: true, after: 4 });
+  bi(CERT_T.assort, { bold: true });
+  tbl([both(CERT_T.stdUsed), "NART", both(CERT_T.colBatch), both(CERT_T.colAmount)], pad3(M.c.products), [64, 40, 34, PW - 138]);
+  y += 3; bi(CERT_T.picture, { bold: true });
+  tbl(null, CERT_PHOTOS.map((p, i) => [`${i + 1}.`, `${p.en}\n${p.ro}`, (M.c.photos[i] || []).length ? "✔" : (p.opt ? "n/a" : "")]), [8, PW - 8 - 16, 16]);
+  footer();
+  // poze: 4 pe pagină
+  const cw = PW / 2, ch = 120, capH = 9;
+  M.photos.forEach((ph, k) => {
+    if (k % 4 === 0) { newPage(); footer(); }
+    const col = k % 2, row = Math.floor((k % 4) / 2);
+    const x0 = L + col * cw, y0 = 26 + row * (ch + capH + 6);
+    pdf.setFont(F, "bold"); pdf.setFontSize(7.5); pdf.text(pdf.splitTextToSize(`${ph.idx}. ${ph.en}`, cw - 4), x0 + 2, y0 + 3.5);
+    pdf.setFont(F, "normal"); pdf.setFontSize(6.5); pdf.setTextColor(70); pdf.text(pdf.splitTextToSize(ph.ro, cw - 4), x0 + 2, y0 + 7); pdf.setTextColor(0);
+    const r = ph.w / ph.h; let w = cw - 6, h = w / r; if (h > ch) { h = ch; w = h * r; }
+    pdf.addImage(ph.data, "JPEG", x0 + (cw - w) / 2, y0 + capH + 1, w, h);
+  });
+  // pagina finală
+  newPage(); footer();
+  txt(CERT_T.confirm[0], { bold: true, size: 9, after: 1 }); txt(CERT_T.confirm[1], { size: 8, gray: true, after: 8 });
+  txt(CERT_T.checked[0], { bold: true, size: 9, after: 0.5 }); txt(CERT_T.checked[1], { size: 8, gray: true, after: 5 });
+  txt(`${M.signer}  ${M.date}`, { bold: true, size: 9, after: 0.5 }); txt(`${CERT_T.dateIssue[0]}  /  ${CERT_T.dateIssue[1]}`, { size: 7.5, gray: true, after: 16 });
+  txt("_______________________________", { size: 9, after: 0.5 }); txt(`${CERT_T.sign[0]}  /  ${CERT_T.sign[1]}`, { size: 7.5, gray: true });
+  pdf.save(M.fileBase + ".pdf"); markGenerated();
+  showMsg("Certificatul PDF a fost generat.", "info");
+}
+async function guarded(btn, fn) {
+  const t = btn.textContent; btn.disabled = true; btn.textContent = "Se generează…";
+  try { await fn(); } catch (e) { showMsg("Generarea a eșuat: " + errText(e)); } finally { btn.disabled = false; btn.textContent = t; }
+}
+$("#genDocx").addEventListener("click", () => guarded($("#genDocx"), genDocx));
+$("#genPdf").addEventListener("click", () => guarded($("#genPdf"), genPdf));
 
 /* ------------------------------------------------------------------ */
 /* Reîmprospătare periodică (cronometre, stări „fără activitate”)      */

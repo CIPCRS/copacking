@@ -72,6 +72,62 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // ---------- settings/app : setări comune (intervalul de poze) ----------
+    match /settings/{id} {
+      allow read: if isActive();
+      allow write: if isActive()
+                   && request.resource.data.keys().hasOnly(['interval', 'updatedBy', 'updatedAt', 'certSigner'])
+                   && (!('interval' in request.resource.data) || (request.resource.data.interval is number && request.resource.data.interval > 0));
+    }
+
+    // ---------- messages/{id} : mesaje supervizor → operatori ----------
+    match /messages/{id} {
+      allow read: if isActive();
+      allow create: if isSupervisor()
+                    && request.resource.data.text is string
+                    && request.resource.data.ts is number
+                    && request.resource.data.fromUid == request.auth.uid;
+      // operatorii pot doar confirma citirea (câmpul ack)
+      allow update: if isActive()
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ack']);
+      allow delete: if isSupervisor();
+    }
+
+    // ---------- plans/{id} : PO-uri planificate de supervizori/admini ----------
+    match /plans/{id} {
+      allow read: if isActive();
+      allow create, delete: if isSupervisor();
+      // supervizorii pot modifica orice; operatorii doar marchează pornirea
+      allow update: if isSupervisor()
+                    || (isActive() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'startedSid', 'startedBy', 'startedAt']));
+    }
+
+    // ---------- sessions/{id} : jurnal de prezență (intrare / ieșire) ----------
+    match /sessions/{id} {
+      allow read: if isAdmin();
+      allow create: if isActive()
+                    && request.resource.data.uid == request.auth.uid
+                    && request.resource.data.login is number;
+      // fiecare își actualizează doar propria sesiune (heartbeat, ieșire)
+      allow update: if signedIn()
+                    && resource.data.uid == request.auth.uid
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['last', 'logout', 'reason']);
+      allow delete: if isAdmin();
+    }
+
+    // ---------- masterdata/* : lista de articole (NART → denumire); scrisă doar de admin ----------
+    match /masterdata/{id} {
+      allow read: if isActive();
+      allow write: if isAdmin();
+    }
+
+    // ---------- certificates/{id} : certificate VAS (CoA) ----------
+    match /certificates/{id} {
+      allow read: if isActive();
+      allow create, update: if isActive();
+      allow delete: if isAdmin();
+    }
+
     // orice altceva: interzis
     match /{document=**} {
       allow read, write: if false;
