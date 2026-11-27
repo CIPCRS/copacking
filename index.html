@@ -139,6 +139,10 @@ input[readonly]{background:var(--bg)}
 .close-msg{font-size:13px;padding:8px 10px;border-radius:8px;margin:4px 0 10px;background:var(--warn-bg);color:var(--warn)}
 .close-msg.ok{background:var(--ok-bg);color:var(--ok)}
 
+.certcell{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:150px}
+.certcell .btn.small{min-height:34px;font-size:13px;padding:0 10px}
+.certcell .status{font-size:11px;white-space:normal}
+
 /* progres în tabele */
 .pbar{width:140px;height:8px;background:var(--line);border-radius:4px;overflow:hidden;display:inline-block;vertical-align:middle;margin-right:6px}
 .pbar i{display:block;height:100%;background:var(--accent)}
@@ -273,7 +277,7 @@ textarea{width:100%;min-height:80px;padding:10px;border:1px solid var(--line);bo
 <div id="msgbar" class="msgbar hidden"></div>
 
 <header class="topbar" id="topbar">
-  <h1>Copacking</h1>
+  <h1>Copacking <small id="appVer" style="font-weight:400;opacity:.75;font-size:12px">v2.7</small></h1>
   <span class="who" id="who"></span>
   <button type="button" id="btnInstall" class="hidden" title="Instalează aplicația pe telefon">⬇ Instalează</button>
   <button type="button" id="btnPin" class="hidden" title="Schimbă PIN-ul">PIN</button>
@@ -406,7 +410,7 @@ textarea{width:100%;min-height:80px;padding:10px;border:1px solid var(--line);bo
   <div class="tablewrap">
     <table id="supTable">
       <thead><tr>
-        <th>PO</th><th>Articol</th><th>Tură / operatori</th><th>Start</th><th>Progres</th><th>Poze</th><th>Ultima activitate</th><th>Stare</th><th>Certificat</th>
+        <th>Certificat</th><th>PO</th><th>Articol</th><th>Tură / operatori</th><th>Start</th><th>Progres</th><th>Poze</th><th>Ultima activitate</th><th>Stare</th>
       </tr></thead>
       <tbody></tbody>
     </table>
@@ -1880,8 +1884,8 @@ function renderSupervisor() {
       statusCell.append(cls, del);
     }
     const tr = el("tr", { class: "rowpo" + (state.expanded.has(p.sid) ? " open" : ""), dataset: { sid: p.sid } },
-      el("td", {}, el("b", {}, p.po)), el("td", {}, p.art), el("td", {}, `${p.shift} · ${[...p.ops].join(", ")}`), el("td", {}, fmtDT(p.start)),
-      progressCell(p.verified, p.target, p.qty, p.pct), el("td", {}, p.photos.length), el("td", {}, fmtDT(p.last)), statusCell, certCellFor(p));
+      el("td", {}, certCellFor(p)), el("td", {}, el("b", {}, p.po)), el("td", {}, p.art), el("td", {}, `${p.shift} · ${[...p.ops].join(", ")}`), el("td", {}, fmtDT(p.start)),
+      progressCell(p.verified, p.target, p.qty, p.pct), el("td", {}, p.photos.length), el("td", {}, fmtDT(p.last)), statusCell);
     tr.addEventListener("click", () => { state.expanded.has(p.sid) ? state.expanded.delete(p.sid) : state.expanded.add(p.sid); renderSupervisor(); });
     tb.append(tr);
     if (state.expanded.has(p.sid)) tb.append(el("tr", { class: "gallery-row" }, el("td", { colspan: 9 }, galleryFor(p.photos, "PO " + p.po))));
@@ -2276,22 +2280,12 @@ function openCertFromPo(p) {
 }
 function certCellFor(p) {
   const c = certForPo(p);
-  const td = el("td", {});
-  if (!c) {
-    const b = el("button", { type: "button", class: "btn small primary" }, "📄 Get certificate");
-    b.addEventListener("click", ev => { ev.stopPropagation(); openCertFromPo(p); });
-    td.append(b);
-  } else if (c.status === "done") {
-    const b = el("button", { type: "button", class: "btn small", style: "margin-left:6px" }, "Deschide");
-    b.addEventListener("click", ev => { ev.stopPropagation(); openCertFromPo(p); });
-    td.append(el("span", { class: "status done", title: `generat de ${c.generatedBy || ""}` }, `✔ Certificat generat · ${fmtDT(c.generatedAt)}`), b);
-  } else {
-    const st = certPhotoStats(c);
-    const b = el("button", { type: "button", class: "btn small", style: "margin-left:6px" }, "Continuă");
-    b.addEventListener("click", ev => { ev.stopPropagation(); openCertFromPo(p); });
-    td.append(el("span", { class: "status warn" }, `Certificat în lucru · ${st.have}/${st.need} poze`), b);
-  }
-  return td;
+  const box = el("div", { class: "certcell" });
+  const open = (label, cls) => { const b = el("button", { type: "button", class: "btn small " + cls }, label); b.addEventListener("click", ev => { ev.stopPropagation(); openCertFromPo(p); }); return b; };
+  if (!c) box.append(open("📄 Get certificate", "primary"));
+  else if (c.status === "done") box.append(el("span", { class: "status done", title: `generat de ${c.generatedBy || ""}` }, `✔ Certificat generat · ${fmtDT(c.generatedAt)}`), open("Deschide", ""));
+  else { const st = certPhotoStats(c); box.append(el("span", { class: "status warn" }, `Certificat în lucru · ${st.have}/${st.need} poze`), open("Continuă", "")); }
+  return box;
 }
 function subscribeCerts() {
   if (state.unsub.certs) return;
