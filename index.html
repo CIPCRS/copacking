@@ -406,7 +406,7 @@ textarea{width:100%;min-height:80px;padding:10px;border:1px solid var(--line);bo
   <div class="tablewrap">
     <table id="supTable">
       <thead><tr>
-        <th>PO</th><th>Articol</th><th>Tură / operatori</th><th>Start</th><th>Progres</th><th>Poze</th><th>Ultima activitate</th><th>Stare</th>
+        <th>PO</th><th>Articol</th><th>Tură / operatori</th><th>Start</th><th>Progres</th><th>Poze</th><th>Ultima activitate</th><th>Stare</th><th>Certificat</th>
       </tr></thead>
       <tbody></tbody>
     </table>
@@ -931,7 +931,7 @@ function setView(v) {
   $("#screen-login").classList.add("hidden");
   renderTabs();
   if (v === "operator") renderOperator();
-  if (v === "supervizor") { renderSupervisor(); renderSentList(); }
+  if (v === "supervizor") { subscribeCerts(); renderSupervisor(); renderSentList(); }
   if (v === "planificare") { if (!$("#plDate").value) $("#plDate").value = todayStr(); renderPlans(); }
   if (v === "activitate") { subscribeSessions(); renderSessions(); }
   if (v === "certificat") { subscribeCerts(); renderMdBox(); renderCertHome(); }
@@ -1865,7 +1865,7 @@ function renderSupervisor() {
   const list = state.supFilter === "active" ? active : state.supFilter === "closed" ? closed : all;
   $("#supInfo").textContent = `${list.length} PO-uri · actualizat ${fmtTime(now)}`;
   const tb = $("#supTable tbody"); tb.textContent = "";
-  if (!list.length) { tb.append(el("tr", {}, el("td", { colspan: 8, class: "empty" }, "Nimic de afișat."))); return; }
+  if (!list.length) { tb.append(el("tr", {}, el("td", { colspan: 9, class: "empty" }, "Nimic de afișat."))); return; }
   for (const p of list) {
     let status;
     if (p.end) status = el("span", { class: "status " + (p.forced ? "warn" : "done") }, `Închis${p.forced ? " forțat" : ""} · ${fmtDur(p.end - p.start)}`);
@@ -1881,10 +1881,10 @@ function renderSupervisor() {
     }
     const tr = el("tr", { class: "rowpo" + (state.expanded.has(p.sid) ? " open" : ""), dataset: { sid: p.sid } },
       el("td", {}, el("b", {}, p.po)), el("td", {}, p.art), el("td", {}, `${p.shift} · ${[...p.ops].join(", ")}`), el("td", {}, fmtDT(p.start)),
-      progressCell(p.verified, p.target, p.qty, p.pct), el("td", {}, p.photos.length), el("td", {}, fmtDT(p.last)), statusCell);
+      progressCell(p.verified, p.target, p.qty, p.pct), el("td", {}, p.photos.length), el("td", {}, fmtDT(p.last)), statusCell, certCellFor(p));
     tr.addEventListener("click", () => { state.expanded.has(p.sid) ? state.expanded.delete(p.sid) : state.expanded.add(p.sid); renderSupervisor(); });
     tb.append(tr);
-    if (state.expanded.has(p.sid)) tb.append(el("tr", { class: "gallery-row" }, el("td", { colspan: 8 }, galleryFor(p.photos, "PO " + p.po))));
+    if (state.expanded.has(p.sid)) tb.append(el("tr", { class: "gallery-row" }, el("td", { colspan: 9 }, galleryFor(p.photos, "PO " + p.po))));
   }
 }
 
@@ -2264,6 +2264,35 @@ function newCert(from = {}) {
   return { id: null, status: "draft", nart: from.nart || "", name: from.name || "", batches: from.batches || [], packaging: [], products: [], photos: {}, poSid: from.poSid || null, po: from.po || "",
     createdBy: state.profile.name, createdUid: state.user.uid, createdAt: Date.now(), updatedAt: Date.now(), generatedAt: null, generatedBy: "", signer: "" };
 }
+/* certificatul asociat unui PO (din tabelul Supervizor) */
+function certForPo(p) { return state.certs.find(c => c.poSid === p.sid) || state.certs.find(c => c.po && c.po === p.po) || null; }
+function openCertFromPo(p) {
+  const existing = certForPo(p);
+  if (existing) { setView("certificat"); openCert(JSON.parse(JSON.stringify(existing))); return; }
+  const m = mdLookup(p.art);
+  setView("certificat");
+  openCert(newCert({ nart: nartDigits(p.art), name: m ? m.name : "", batches: [], poSid: p.sid, po: p.po }));
+  if (!m && nartDigits(p.art)) showMsg(`Articolul ${p.art} din PO nu există în master data – verifică NART-ul.`, "warn");
+}
+function certCellFor(p) {
+  const c = certForPo(p);
+  const td = el("td", {});
+  if (!c) {
+    const b = el("button", { type: "button", class: "btn small primary" }, "📄 Get certificate");
+    b.addEventListener("click", ev => { ev.stopPropagation(); openCertFromPo(p); });
+    td.append(b);
+  } else if (c.status === "done") {
+    const b = el("button", { type: "button", class: "btn small", style: "margin-left:6px" }, "Deschide");
+    b.addEventListener("click", ev => { ev.stopPropagation(); openCertFromPo(p); });
+    td.append(el("span", { class: "status done", title: `generat de ${c.generatedBy || ""}` }, `✔ Certificat generat · ${fmtDT(c.generatedAt)}`), b);
+  } else {
+    const st = certPhotoStats(c);
+    const b = el("button", { type: "button", class: "btn small", style: "margin-left:6px" }, "Continuă");
+    b.addEventListener("click", ev => { ev.stopPropagation(); openCertFromPo(p); });
+    td.append(el("span", { class: "status warn" }, `Certificat în lucru · ${st.have}/${st.need} poze`), b);
+  }
+  return td;
+}
 function subscribeCerts() {
   if (state.unsub.certs) return;
   const q = query(collection(db, "certificates"), orderBy("createdAt", "desc"), limit(500));
@@ -2271,6 +2300,7 @@ function subscribeCerts() {
     if (!state.user) return;
     state.certs = snap.docs.map(d => ({ id: d.id, ...d.data() }));
     if (state.view === "certificat") renderCertHome();
+    if (state.view === "supervizor") renderSupervisor();
   }, err => showMsg("Eroare la citirea certificatelor: " + errText(err)));
 }
 let certSaveT = null;
