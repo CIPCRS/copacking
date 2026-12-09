@@ -242,6 +242,14 @@ textarea{width:100%;min-height:80px;padding:10px;border:1px solid var(--line);bo
 .thumbs .th{position:relative}
 .thumbs .th img{width:92px;height:92px;object-fit:cover;border-radius:10px;border:1px solid var(--line);cursor:pointer}
 .thumbs .th button{position:absolute;top:-6px;right:-6px;width:26px;height:26px;border-radius:50%;border:0;background:var(--danger);color:#fff;font-size:14px;line-height:1;cursor:pointer}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px;margin:12px 0 6px}
+.pgrid .th img{width:100%;height:auto;aspect-ratio:1/1}
+.pgrid .th .no{position:absolute;left:4px;bottom:4px;background:rgba(0,0,0,.65);color:#fff;font-size:12px;font-weight:700;padding:1px 7px;border-radius:999px;pointer-events:none}
+.photo-guide{margin-top:10px;font-size:14px}
+.photo-guide summary{cursor:pointer;color:var(--muted);font-weight:600}
+.photo-guide ol{margin:8px 0 0;padding-left:22px}
+.photo-guide li{margin:4px 0}
+.photo-guide li small{display:block;color:var(--muted)}
 .certlist{display:flex;flex-direction:column;gap:8px}
 .certlist .c{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
 .certlist .c .ci{flex:1;min-width:200px;font-size:14px}
@@ -277,7 +285,7 @@ textarea{width:100%;min-height:80px;padding:10px;border:1px solid var(--line);bo
 <div id="msgbar" class="msgbar hidden"></div>
 
 <header class="topbar" id="topbar">
-  <h1>Copacking <small id="appVer" style="font-weight:400;opacity:.75;font-size:12px">v2.8</small></h1>
+  <h1>Copacking <small id="appVer" style="font-weight:400;opacity:.75;font-size:12px">v2.9</small></h1>
   <span class="who" id="who"></span>
   <button type="button" id="btnInstall" class="hidden" title="Instalează aplicația pe telefon">⬇ Instalează</button>
   <button type="button" id="btnPin" class="hidden" title="Schimbă PIN-ul">PIN</button>
@@ -619,9 +627,17 @@ textarea{width:100%;min-height:80px;padding:10px;border:1px solid var(--line);bo
       <div class="card">
         <h3>Poze <small id="cphCount" class="muted"></small></h3>
         <div class="progressbar"><i id="cphBar" style="width:0"></i></div>
-        <small class="muted">11 poze obligatorii și 7 opționale („dacă este cazul”). Până la 3 poze pe fiecare punct. Atinge o poză ca să o vezi mare.</small>
+        <small class="muted">Fă pozele în orice ordine – nu sunt legate de un punct anume. Poți adăuga mai multe deodată din galerie. Atinge o poză ca să o vezi mare.</small>
+        <div class="actions" id="cphActions">
+          <button class="btn primary" type="button" id="cphCam">📷 Fă poză</button>
+          <button class="btn" type="button" id="cphGal">🖼 Din galerie</button>
+        </div>
+        <div id="cphList" class="thumbs pgrid"></div>
+        <details class="photo-guide">
+          <summary>Ghid: ce poze cere certificatul</summary>
+          <ol id="cphGuide"></ol>
+        </details>
       </div>
-      <div id="cphList"></div>
       <div class="actions">
         <button class="btn" type="button" id="cphPrev">‹ Înapoi</button>
         <button class="btn primary" type="button" id="cphNext">Continuă la certificat ›</button>
@@ -2157,7 +2173,7 @@ const CERT_T = {
   region: "Eastern Europe"
 };
 const CERT_LOGO = "data:image/png;base64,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";
-const CERT_PHOTO_MAX_SIDE = 1000, CERT_PHOTO_MAX_KB = 220;
+const CERT_PHOTO_MAX_SIDE = 1000, CERT_PHOTO_MAX_KB = 220, CERT_PHOTO_MAX = 30;   // poze libere, max 30 / certificat
 
 /* --- încărcare biblioteci: întâi din repo (vendor/), apoi CDN --- */
 const LIBS = {
@@ -2263,9 +2279,9 @@ function bindNart(inputSel, nameSel) {
 const cfLookup = bindNart("#cfNart", "#cfName"), cpLookup = bindNart("#cpNart", "#cpName"), csLookup = bindNart("#csNart", "#csName");
 
 /* --- certificate (colecția certificates) --- */
-state.certs = []; state.cert = null; state.certStep = 1; state.certFilter = "all"; state.certPhotoIdx = null;
+state.certs = []; state.cert = null; state.certStep = 1; state.certFilter = "all";
 function newCert(from = {}) {
-  return { id: null, status: "draft", nart: from.nart || "", name: from.name || "", batches: from.batches || [], packaging: [], products: [], photos: {}, poSid: from.poSid || null, po: from.po || "",
+  return { id: null, status: "draft", nart: from.nart || "", name: from.name || "", batches: from.batches || [], packaging: [], products: [], photos: [], poSid: from.poSid || null, po: from.po || "",
     createdBy: state.profile.name, createdUid: state.user.uid, createdAt: Date.now(), updatedAt: Date.now(), generatedAt: null, generatedBy: "", signer: "" };
 }
 /* certificatul asociat unui PO (din tabelul Supervizor) */
@@ -2284,7 +2300,7 @@ function certCellFor(p) {
   const open = (label, cls) => { const b = el("button", { type: "button", class: "btn small " + cls }, label); b.addEventListener("click", ev => { ev.stopPropagation(); openCertFromPo(p); }); return b; };
   if (!c) box.append(open("📄 Get certificate", "primary"));
   else if (c.status === "done") box.append(el("span", { class: "status done", title: `generated by ${c.generatedBy || ""}` }, `✔ Certificate generated · ${fmtDT(c.generatedAt)}`), open("Open", ""));
-  else { const st = certPhotoStats(c); box.append(el("span", { class: "status warn" }, `Certificate in progress · ${st.have}/${st.need} photos`), open("Continue", "")); }
+  else { const st = certPhotoStats(c); box.append(el("span", { class: "status warn" }, `Certificate in progress · ${st.total} photo${st.total === 1 ? "" : "s"}`), open("Continue", "")); }
   return box;
 }
 function subscribeCerts() {
@@ -2308,6 +2324,7 @@ function saveCert(now = false) {
   certSaveT = setTimeout(run, 600); return Promise.resolve();
 }
 function openCert(c) {
+  certPhotoList(c);
   state.cert = c; state.certStep = c.status === "done" ? 5 : 1;
   $("#certHome").classList.add("hidden"); $("#certWizard").classList.remove("hidden");
   $("#certSaved").textContent = c.id ? "" : "nesalvat încă";
@@ -2326,11 +2343,17 @@ $("#certFromPo").addEventListener("change", () => {
 });
 $("#certFilters").addEventListener("click", e => { const b = e.target.closest("button[data-f]"); if (!b) return; state.certFilter = b.dataset.f; $$("#certFilters button").forEach(x => x.classList.toggle("active", x === b)); renderCertHome(); });
 $("#certSearch").addEventListener("input", renderCertHome);
-function certPhotoStats(c) {
-  let need = 0, have = 0, total = 0;
-  CERT_PHOTOS.forEach((p, i) => { const n = (c.photos && c.photos[i] || []).length; total += n; if (!p.opt) { need++; if (n) have++; } });
-  return { need, have, total };
+/* pozele unui certificat, ca listă simplă (certificatele vechi aveau pozele grupate pe puncte → le aducem într-o listă, în ordinea punctelor) */
+function certPhotoList(c) {
+  if (!c) return [];
+  if (!Array.isArray(c.photos)) {
+    const out = []; const keys = Object.keys(c.photos || {}).map(Number).filter(n => !isNaN(n)).sort((a, b) => a - b);
+    for (const k of keys) for (const x of (c.photos[k] || [])) out.push(x);
+    c.photos = out;
+  }
+  return c.photos;
 }
+function certPhotoStats(c) { return { total: certPhotoList(c).length, max: CERT_PHOTO_MAX }; }
 function renderCertHome() {
   if (state.view !== "certificat") return;
   // PO-uri pentru pornire
@@ -2346,7 +2369,7 @@ function renderCertHome() {
     const st = certPhotoStats(c);
     const row = el("div", { class: "c" },
       el("div", { class: "ci" }, el("b", {}, c.nart ? nartFmt(c.nart) : "(fără NART)"), ` · ${c.name || ""}`,
-        el("small", {}, [(c.batches || []).length ? "lot " + c.batches.map(b => b.batch).join(", ") : "fără lot", c.po ? "PO " + c.po : "", `${st.total} poze (${st.have}/${st.need} obligatorii)`, `${c.createdBy} · ${fmtDT(c.createdAt)}`, c.status === "done" ? `generat ${fmtDT(c.generatedAt)} de ${c.generatedBy}` : ""].filter(Boolean).join(" · "))),
+        el("small", {}, [(c.batches || []).length ? "lot " + c.batches.map(b => b.batch).join(", ") : "fără lot", c.po ? "PO " + c.po : "", `${st.total} poze`, `${c.createdBy} · ${fmtDT(c.createdAt)}`, c.status === "done" ? `generat ${fmtDT(c.generatedAt)} de ${c.generatedBy}` : ""].filter(Boolean).join(" · "))),
       el("span", { class: "status " + (c.status === "done" ? "done" : "run") }, c.status === "done" ? "Generat" : "În lucru"),
       el("button", { type: "button", class: "btn small", onclick: () => openCert(JSON.parse(JSON.stringify(c))) }, c.status === "done" ? "Deschide / regenerează" : "Continuă"));
     box.append(row);
@@ -2439,54 +2462,46 @@ async function processCertImage(file) {
 }
 function renderPhotos() {
   const c = state.cert, box = $("#cphList"); box.textContent = "";
-  const st = certPhotoStats(c);
-  $("#cphCount").textContent = `${st.have}/${st.need} obligatorii · ${st.total} poze în total`;
-  $("#cphBar").style.width = Math.round(st.have / st.need * 100) + "%";
-  CERT_PHOTOS.forEach((p, i) => {
-    const list = (c.photos && c.photos[i]) || [];
-    const item = el("div", { class: "photo-item " + (list.length ? "done" : (p.opt ? "" : "need")) },
-      el("h3", {}, `${i + 1}. ${p.en}`, el("span", { class: "req" + (p.opt ? " opt" : "") }, p.opt ? "opțional" : "obligatoriu")),
-      el("div", { class: "ro" }, p.ro));
-    const th = el("div", { class: "thumbs" });
-    const lbList = list.map(x => ({ asset: x.asset, url: x.url, caption: `${i + 1}. ${p.en} / ${p.ro}` }));
-    list.forEach((x, k) => {
-      const img = el("img", { src: x.url, alt: "" }); img.addEventListener("click", () => openLightbox(null, null, null, lbList, k));
-      const del = el("button", { type: "button", title: "Șterge poza" }, "✕");
-      del.addEventListener("click", () => { c.photos[i].splice(k, 1); if (x.asset) deleteDoc(doc(db, "photos", x.asset)).catch(() => {}); saveCert(); renderPhotos(); });
-      th.append(el("div", { class: "th" }, img, del));
-    });
-    item.append(th);
-    if (list.length < 3) {
-      const cam = el("button", { type: "button", class: "btn primary" }, "📷 Fă poză"), gal = el("button", { type: "button", class: "btn" }, "🖼 Din galerie");
-      cam.addEventListener("click", () => { state.certPhotoIdx = i; $("#certCam").value = ""; $("#certCam").click(); });
-      gal.addEventListener("click", () => { state.certPhotoIdx = i; $("#certGal").value = ""; $("#certGal").click(); });
-      item.append(el("div", { class: "actions" }, cam, gal));
-    } else item.append(el("small", { class: "muted" }, "Maxim 3 poze pe punct."));
-    box.append(item);
+  const list = certPhotoList(c), st = certPhotoStats(c);
+  $("#cphCount").textContent = `${st.total} / ${st.max} poze`;
+  $("#cphBar").style.width = Math.round(st.total / st.max * 100) + "%";
+  const lbList = list.map((x, k) => ({ asset: x.asset, url: x.url, caption: `Foto ${k + 1}` }));
+  if (!list.length) box.append(el("div", { class: "muted", style: "grid-column:1/-1;font-size:14px" }, "Nicio poză încă. Apasă „Fă poză” sau „Din galerie”."));
+  list.forEach((x, k) => {
+    const img = el("img", { src: x.url, alt: "" }); img.addEventListener("click", () => openLightbox(null, null, null, lbList, k));
+    const del = el("button", { type: "button", title: "Șterge poza" }, "✕");
+    del.addEventListener("click", () => { list.splice(k, 1); if (x.asset) deleteDoc(doc(db, "photos", x.asset)).catch(() => {}); saveCert(); renderPhotos(); });
+    box.append(el("div", { class: "th" }, img, el("span", { class: "no" }, String(k + 1)), del));
   });
+  const full = st.total >= st.max;
+  $("#cphCam").disabled = full; $("#cphGal").disabled = full;
+  $("#cphCam").title = $("#cphGal").title = full ? `Maxim ${st.max} poze pe certificat.` : "";
+  // ghidul punctelor (doar informativ)
+  const g = $("#cphGuide"); if (!g.children.length) CERT_PHOTOS.forEach(p => g.append(el("li", {}, p.en + (p.opt ? " (if applicable)" : ""), el("small", {}, p.ro + (p.opt ? " (dacă este cazul)" : "")))));
 }
+$("#cphCam").addEventListener("click", () => { $("#certCam").value = ""; $("#certCam").click(); });
+$("#cphGal").addEventListener("click", () => { $("#certGal").value = ""; $("#certGal").click(); });
 async function addCertPhotos(files) {
-  const i = state.certPhotoIdx, c = state.cert; if (i == null || !c || !files || !files.length) return;
-  c.photos[i] = c.photos[i] || [];
-  showMsg(`Se procesează ${files.length} poz${files.length === 1 ? "ă" : "e"}…`, "info");
-  for (const f of [...files].slice(0, 3 - c.photos[i].length)) {
+  const c = state.cert; if (!c || !files || !files.length) return;
+  const list = certPhotoList(c); const room = CERT_PHOTO_MAX - list.length;
+  if (room <= 0) return showMsg(`Maxim ${CERT_PHOTO_MAX} poze pe certificat – șterge o poză ca să adaugi alta.`);
+  const take = [...files].slice(0, room);
+  showMsg(`Se procesează ${take.length} poz${take.length === 1 ? "ă" : "e"}…`, "info");
+  for (const f of take) {
     try {
       const img = await processCertImage(f);
       const pref = doc(collection(db, "photos"));
       fire(setDoc(pref, { data: img.full, ts: Date.now(), uid: state.user.uid, cert: c.id || "", po: c.po || "", sid: "" }));
       state.photoCache.set(pref.id, img.full);
-      c.photos[i].push({ asset: pref.id, url: img.thumb, w: img.w, h: img.h, ts: Date.now(), by: state.profile.name, bytes: img.full.length });
+      list.push({ asset: pref.id, url: img.thumb, w: img.w, h: img.h, ts: Date.now(), by: state.profile.name, bytes: img.full.length });
     } catch (e) { showMsg("Poza nu a putut fi procesată: " + errText(e)); }
   }
   saveCert(); renderPhotos(); hideMsg();
+  if (files.length > take.length) showMsg(`S-au adăugat doar ${take.length} poze – maxim ${CERT_PHOTO_MAX} pe certificat.`, "warn");
 }
 $("#certCam").addEventListener("change", () => addCertPhotos($("#certCam").files));
 $("#certGal").addEventListener("change", () => addCertPhotos($("#certGal").files));
-$("#cphNext").addEventListener("click", () => {
-  const st = certPhotoStats(state.cert);
-  if (st.have < st.need) return showMsg(`Mai lipsesc ${st.need - st.have} poze obligatorii.`);
-  saveCert(); showCertStep(5);
-});
+$("#cphNext").addEventListener("click", () => { saveCert(); showCertStep(5); });
 
 /* --- rezumat + generare --- */
 function certSigner() { return (state.settings && state.settings.certSigner) || CFG.certSigner || "Bogdan Porumbel"; }
@@ -2497,7 +2512,7 @@ function renderSummary() {
   s.append(el("h3", {}, "Materiale de ambalare"), tbl(c.packaging.map(r => [nartFmt(r.nart) + " · " + r.name, `${r.batch ? "lot " + r.batch + " · " : ""}${r.qty} buc`])));
   s.append(el("h3", {}, "Produse standard folosite"), tbl(c.products.map(r => [nartFmt(r.nart) + " · " + r.name, `lot ${r.batch} · ${r.qty} buc`])));
   const st = certPhotoStats(c);
-  s.append(el("h3", {}, "Poze"), el("p", {}, `${st.total} poze · ${st.have}/${st.need} obligatorii` + (st.have < st.need ? " – lipsesc poze obligatorii!" : "")));
+  s.append(el("h3", {}, "Poze"), el("p", {}, `${st.total} poze` + (st.total ? "" : " – certificatul se generează fără poze")));
   s.append(el("p", { class: "muted" }, `Semnatar: ${certSigner()} · data: ${new Date().toLocaleDateString("ro-RO")}` + (c.generatedAt ? ` · generat anterior: ${fmtDT(c.generatedAt)} de ${c.generatedBy}` : "")));
   $("#certDelete").classList.toggle("hidden", !isAdmin() || !c.id);
 }
@@ -2505,7 +2520,7 @@ $("#certDelete").addEventListener("click", async () => {
   const c = state.cert; if (!c || !c.id) return;
   if (!(await confirmDelete(`Certificatul pentru ${nartFmt(c.nart)} (${c.name}) va fi șters împreună cu toate pozele lui.`))) return;
   try {
-    const jobs = []; for (const k of Object.keys(c.photos || {})) for (const x of c.photos[k]) if (x.asset) jobs.push(deleteDoc(doc(db, "photos", x.asset)).catch(() => {}));
+    const jobs = []; for (const x of certPhotoList(c)) if (x.asset) jobs.push(deleteDoc(doc(db, "photos", x.asset)).catch(() => {}));
     jobs.push(deleteDoc(doc(db, "certificates", c.id))); await Promise.all(jobs);
     showMsg("Certificatul a fost șters.", "info"); closeCert();
   } catch (e) { showMsg("Ștergerea a eșuat: " + errText(e)); }
@@ -2518,10 +2533,9 @@ async function fullPhoto(x) {
   const d = snap.data().data; state.photoCache.set(x.asset, d); return d;
 }
 async function buildCertModel() {
-  const c = state.cert; const st = certPhotoStats(c);
-  if (st.have < st.need) throw new Error(`Lipsesc ${st.need - st.have} poze obligatorii.`);
+  const c = state.cert;
   const photos = [];
-  for (let i = 0; i < CERT_PHOTOS.length; i++) for (const x of (c.photos[i] || [])) photos.push({ idx: i + 1, en: CERT_PHOTOS[i].en, ro: CERT_PHOTOS[i].ro, data: await fullPhoto(x), w: x.w || 4, h: x.h || 3 });
+  for (const x of certPhotoList(c)) photos.push({ idx: photos.length + 1, en: `Photo ${photos.length + 1}`, ro: `Foto ${photos.length + 1}`, data: await fullPhoto(x), w: x.w || 4, h: x.h || 3 });
   const now = new Date();
   return { c, photos, date: `${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()}`, signer: certSigner(), fileBase: `CoA_${nartFmt(c.nart)}_${c.batches.map(b => b.batch).join("-")}_${todayStr()}` };
 }
@@ -2557,14 +2571,14 @@ async function genDocx() {
     for (let i = rows.length; i < 3; i++) trs.push(new TableRow({ children: cols.map(w => cell("", w)) }));
     return new Table({ width: { size: W, type: WidthType.DXA }, rows: trs });
   };
-  const picRows = CERT_PHOTOS.map((p, i) => new TableRow({ children: [cell(`${i + 1}.`, 500), cell([new Paragraph({ spacing: { after: 0 }, children: bi([p.en, p.ro]) })], W - 500 - 900), cell((M.c.photos[i] || []).length ? "✔" : (p.opt ? "n/a" : ""), 900, { align: AlignmentType.CENTER })] }));
+  const picRows = CERT_PHOTOS.map((p, i) => new TableRow({ children: [cell(`${i + 1}.`, 500), cell([new Paragraph({ spacing: { after: 0 }, children: bi([p.en, p.ro]) })], W - 500 - 900), cell(p.opt ? "n/a" : "✔", 900, { align: AlignmentType.CENTER })] }));
   const picTable = new Table({ width: { size: W, type: WidthType.DXA }, rows: picRows });
   // pagini de poze: 4 pe pagină (2 × 2)
   const cellW = Math.floor(W / 2), maxWpt = 230, maxHpt = 250;   // puncte (1/72 in)
   const photoCells = M.photos.map(ph => {
     const r = ph.w / ph.h; let wpt = maxWpt, hpt = wpt / r; if (hpt > maxHpt) { hpt = maxHpt; wpt = hpt * r; }
     return new TableCell({ width: { size: cellW, type: WidthType.DXA }, borders: { top: { style: BorderStyle.NONE }, bottom: { style: BorderStyle.NONE }, left: { style: BorderStyle.NONE }, right: { style: BorderStyle.NONE } }, margins: { top: 60, bottom: 120, left: 60, right: 60 },
-      children: [new Paragraph({ spacing: { after: 40 }, children: [run(`${ph.idx}. ${ph.en}`, { bold: true, size: 16 }), run(" / " + ph.ro, { it: true, size: 14, color: "444444" })] }),
+      children: [new Paragraph({ spacing: { after: 40 }, children: [run(ph.en, { bold: true, size: 16 }), run(" / " + ph.ro, { it: true, size: 14, color: "444444" })] }),
         new Paragraph({ alignment: AlignmentType.CENTER, children: [new ImageRun({ data: b64ToU8(ph.data), transformation: { width: Math.round(wpt * 96 / 72), height: Math.round(hpt * 96 / 72) } })] })] });
   });
   const photoBlocks = [];
@@ -2629,7 +2643,7 @@ async function genPdf() {
   bi(CERT_T.assort, { bold: true });
   tbl([both(CERT_T.stdUsed), "NART", both(CERT_T.colBatch), both(CERT_T.colAmount)], pad3(M.c.products), [64, 40, 34, PW - 138]);
   y += 3; bi(CERT_T.picture, { bold: true });
-  tbl(null, CERT_PHOTOS.map((p, i) => [`${i + 1}.`, `${p.en}\n${p.ro}`, (M.c.photos[i] || []).length ? "✔" : (p.opt ? "n/a" : "")]), [8, PW - 8 - 16, 16]);
+  tbl(null, CERT_PHOTOS.map((p, i) => [`${i + 1}.`, `${p.en}\n${p.ro}`, p.opt ? "n/a" : "✔"]), [8, PW - 8 - 16, 16]);
   footer();
   // poze: 4 pe pagină
   const cw = PW / 2, ch = 120, capH = 9;
@@ -2637,7 +2651,7 @@ async function genPdf() {
     if (k % 4 === 0) { newPage(); footer(); }
     const col = k % 2, row = Math.floor((k % 4) / 2);
     const x0 = L + col * cw, y0 = 26 + row * (ch + capH + 6);
-    pdf.setFont(F, "bold"); pdf.setFontSize(7.5); pdf.text(pdf.splitTextToSize(`${ph.idx}. ${ph.en}`, cw - 4), x0 + 2, y0 + 3.5);
+    pdf.setFont(F, "bold"); pdf.setFontSize(7.5); pdf.text(pdf.splitTextToSize(ph.en, cw - 4), x0 + 2, y0 + 3.5);
     pdf.setFont(F, "normal"); pdf.setFontSize(6.5); pdf.setTextColor(70); pdf.text(pdf.splitTextToSize(ph.ro, cw - 4), x0 + 2, y0 + 7); pdf.setTextColor(0);
     const r = ph.w / ph.h; let w = cw - 6, h = w / r; if (h > ch) { h = ch; w = h * r; }
     pdf.addImage(ph.data, "JPEG", x0 + (cw - w) / 2, y0 + capH + 1, w, h);
