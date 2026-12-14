@@ -245,6 +245,8 @@ textarea{width:100%;min-height:80px;padding:10px;border:1px solid var(--line);bo
 .pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px;margin:12px 0 6px}
 .pgrid .th img{width:100%;height:auto;aspect-ratio:1/1}
 .pgrid .th .no{position:absolute;left:4px;bottom:4px;background:rgba(0,0,0,.65);color:#fff;font-size:12px;font-weight:700;padding:1px 7px;border-radius:999px;pointer-events:none}
+.chk{display:flex;align-items:center;gap:8px;font-size:14px;cursor:pointer}
+.chk input{width:20px;height:20px;margin:0;flex:none}
 .photo-guide{margin-top:10px;font-size:14px}
 .photo-guide summary{cursor:pointer;color:var(--muted);font-weight:600}
 .photo-guide ol{margin:8px 0 0;padding-left:22px}
@@ -285,7 +287,7 @@ textarea{width:100%;min-height:80px;padding:10px;border:1px solid var(--line);bo
 <div id="msgbar" class="msgbar hidden"></div>
 
 <header class="topbar" id="topbar">
-  <h1>Copacking <small id="appVer" style="font-weight:400;opacity:.75;font-size:12px">v2.9</small></h1>
+  <h1>Copacking <small id="appVer" style="font-weight:400;opacity:.75;font-size:12px">v3.0</small></h1>
   <span class="who" id="who"></span>
   <button type="button" id="btnInstall" class="hidden" title="Instalează aplicația pe telefon">⬇ Instalează</button>
   <button type="button" id="btnPin" class="hidden" title="Schimbă PIN-ul">PIN</button>
@@ -689,6 +691,35 @@ textarea{width:100%;min-height:80px;padding:10px;border:1px solid var(--line);bo
   <ul class="userlist" id="userList"></ul>
 </section>
 
+<section id="screen-backup" class="hidden">
+  <h2>💾 Backup &amp; restaurare</h2>
+  <div class="card">
+    <h3>Descarcă backup</h3>
+    <p class="muted" style="margin:4px 0 10px;font-size:14px">Un singur fișier ZIP cu <b>toate datele</b> din perioada aleasă (PO-uri, evenimente, verificări, arhivă, certificate, mesaje, planificări, jurnal de prezență) plus, întotdeauna, utilizatorii, setările și master data. Pozele intră în ZIP ca fișiere JPEG. Backup-urile lunare se pot restaura unul după altul – datele se adună, nu se dublează.</p>
+    <div class="row3">
+      <label class="field">De la<input type="date" id="bkFrom"></label>
+      <label class="field">Până la<input type="date" id="bkTo"></label>
+      <label class="chk" style="align-self:flex-end;margin-bottom:12px"><input type="checkbox" id="bkAll"> Toată perioada (fără interval)</label>
+    </div>
+    <label class="chk"><input type="checkbox" id="bkPhotos" checked> Include pozele (fișierul devine mult mai mare)</label>
+    <div class="actions"><button type="button" class="btn primary" id="bkRun">⬇ Descarcă backup (ZIP)</button></div>
+    <div class="progressbar hidden" id="bkBarWrap"><i id="bkBar" style="width:0"></i></div>
+    <div id="bkLog" class="muted" style="font-size:14px;white-space:pre-line"></div>
+    <small class="muted">Pe planul gratuit Firebase ai 50.000 de citiri pe zi. Un backup citește fiecare document o dată – la volume mari, fă backup pe luni, nu pe toată perioada. Ultimul backup: <b id="bkLast">–</b></small>
+  </div>
+  <div class="card" style="border-color:var(--warn)">
+    <h3>Restaurare din backup</h3>
+    <p class="muted" style="margin:4px 0 10px;font-size:14px">Alege un fișier ZIP (sau JSON) făcut de aplicație. Documentele se scriu înapoi cu același ID: ce există deja se suprascrie cu versiunea din backup, ce lipsește se adaugă, nimic nu se șterge. Într-un proiect Firebase nou, conturile (nume + PIN) trebuie recreate din tabul Utilizatori – backup-ul nu conține PIN-uri.</p>
+    <input type="file" id="bkFile" accept=".zip,.json,application/zip,application/json" hidden>
+    <div class="actions"><button type="button" class="btn" id="bkPick">📂 Alege fișierul de backup…</button><span id="bkFileName" class="muted"></span></div>
+    <div id="bkPreview" class="hidden" style="margin-top:8px"></div>
+    <label class="chk hidden" id="bkPhotosRestoreWrap" style="margin-top:8px"><input type="checkbox" id="bkPhotosRestore" checked> Restaurează și pozele din ZIP</label>
+    <div class="actions"><button type="button" class="btn danger hidden" id="bkRestore">⟲ Restaurează în aplicație</button></div>
+    <div class="progressbar hidden" id="rsBarWrap"><i id="rsBar" style="width:0"></i></div>
+    <div id="rsLog" class="muted" style="font-size:14px;white-space:pre-line"></div>
+  </div>
+</section>
+
 </main>
 
 <div id="msgModal" class="modal msgmodal hidden">
@@ -747,7 +778,7 @@ textarea{width:100%;min-height:80px;padding:10px;border:1px solid var(--line);bo
 <script type="module">
 import { initializeApp, getApps, getApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
 import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged, createUserWithEmailAndPassword, setPersistence, inMemoryPersistence, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
-import { initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, getDoc, getDocs, onSnapshot, query, where, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+import { initializeFirestore, getFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, addDoc, setDoc, updateDoc, deleteDoc, getDoc, getDocs, onSnapshot, query, where, orderBy, limit, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
 
 /* ------------------------------------------------------------------ */
 /* Inițializare                                                        */
@@ -927,7 +958,8 @@ const VIEWS = {
   arhiva:      { label: "Arhivă",      allowed: canSup },
   certificat:  { label: "Certificat VAS", allowed: () => true },
   activitate:  { label: "👣 Activitate", allowed: isAdmin },
-  utilizatori: { label: "Utilizatori", allowed: isAdmin }
+  utilizatori: { label: "Utilizatori", allowed: isAdmin },
+  backup:      { label: "💾 Backup",   allowed: isAdmin }
 };
 function viewFromHash() {
   const h = location.hash.replace("#", "").toLowerCase();
@@ -957,6 +989,7 @@ function setView(v) {
   if (v === "certificat") { subscribeCerts(); renderMdBox(); renderCertHome(); }
   if (v === "arhiva") { subscribeArchive(); renderArchive(); }
   if (v === "utilizatori") { subscribeUsers(); renderUsers(); }
+  if (v === "backup") renderBackup();
 }
 window.addEventListener("hashchange", () => { if (state.profile) setView(viewFromHash()); });
 
@@ -2671,6 +2704,207 @@ async function guarded(btn, fn) {
 }
 $("#genDocx").addEventListener("click", () => guarded($("#genDocx"), genDocx));
 $("#genPdf").addEventListener("click", () => guarded($("#genPdf"), genPdf));
+
+/* ------------------------------------------------------------------ */
+/* Backup & restaurare (admin): ZIP cu backup.json + poze JPEG          */
+/* ------------------------------------------------------------------ */
+const BK_VERSION = 1;
+const BK_TIME = { logs: "ts", archive: "end", sessions: "login", messages: "ts", certificates: "createdAt", photos: "ts" };   // colecții filtrate pe interval
+const BK_ALWAYS = ["users", "settings", "masterdata", "plans"];                                                                 // colecții luate mereu integral
+const BK_LAST_KEY = "cp_backup_last";
+const bkEl = id => $("#" + id);
+const human = n => n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : n > 1024 ? Math.round(n / 1024) + " KB" : n + " B";
+const dayStart = s => { const d = new Date(s + "T00:00:00"); return d.getTime(); };
+const dayEnd = s => { const d = new Date(s + "T23:59:59.999"); return d.getTime(); };
+
+/* --- ZIP (doar „store”, fără compresie – pozele JPEG sunt deja comprimate) --- */
+const CRC_T = (() => { const t = new Uint32Array(256); for (let i = 0; i < 256; i++) { let c = i; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[i] = c >>> 0; } return t; })();
+function crc32(u8) { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC_T[(c ^ u8[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function dosTime(d) { return { t: (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), d: ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate() }; }
+class ZipWriter {
+  constructor() { this.parts = []; this.central = []; this.offset = 0; this.count = 0; }
+  add(name, u8) {
+    const nm = new TextEncoder().encode(name), { t, d } = dosTime(new Date()), crc = crc32(u8);
+    const h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true);
+    h.setUint16(10, t, true); h.setUint16(12, d, true); h.setUint32(14, crc, true); h.setUint32(18, u8.length, true); h.setUint32(22, u8.length, true);
+    h.setUint16(26, nm.length, true); h.setUint16(28, 0, true);
+    const c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, 0, true);
+    c.setUint16(12, t, true); c.setUint16(14, d, true); c.setUint32(16, crc, true); c.setUint32(20, u8.length, true); c.setUint32(24, u8.length, true);
+    c.setUint16(28, nm.length, true); c.setUint16(30, 0, true); c.setUint16(32, 0, true); c.setUint16(34, 0, true); c.setUint16(36, 0, true); c.setUint32(38, 0, true); c.setUint32(42, this.offset, true);
+    this.parts.push(h.buffer, nm, u8); this.central.push(c.buffer, nm);
+    this.offset += 30 + nm.length + u8.length; this.count++;
+  }
+  blob() {
+    const cdSize = this.central.reduce((a, p) => a + p.byteLength, 0);
+    const e = new DataView(new ArrayBuffer(22));
+    e.setUint32(0, 0x06054b50, true); e.setUint16(4, 0, true); e.setUint16(6, 0, true); e.setUint16(8, this.count, true); e.setUint16(10, this.count, true);
+    e.setUint32(12, cdSize, true); e.setUint32(16, this.offset, true); e.setUint16(20, 0, true);
+    return new Blob([...this.parts, ...this.central, e.buffer], { type: "application/zip" });
+  }
+}
+/* citire ZIP din File, intrare cu intrare (store sau deflate) */
+async function zipEntries(file) {
+  const tail = new DataView(await file.slice(Math.max(0, file.size - 66000), file.size).arrayBuffer());
+  let eocd = -1; for (let i = tail.byteLength - 22; i >= 0; i--) if (tail.getUint32(i, true) === 0x06054b50) { eocd = i; break; }
+  if (eocd < 0) throw new Error("Fișierul nu este un ZIP valid.");
+  const count = tail.getUint16(eocd + 10, true), cdSize = tail.getUint32(eocd + 12, true), cdOff = tail.getUint32(eocd + 16, true);
+  const cd = new DataView(await file.slice(cdOff, cdOff + cdSize).arrayBuffer()); const out = []; let p = 0;
+  for (let i = 0; i < count; i++) {
+    if (cd.getUint32(p, true) !== 0x02014b50) throw new Error("ZIP corupt (director central).");
+    const method = cd.getUint16(p + 10, true), csize = cd.getUint32(p + 20, true), usize = cd.getUint32(p + 24, true), nl = cd.getUint16(p + 28, true), xl = cd.getUint16(p + 30, true), cl = cd.getUint16(p + 32, true), off = cd.getUint32(p + 42, true);
+    const name = new TextDecoder().decode(new Uint8Array(cd.buffer, p + 46, nl));
+    out.push({ name, method, csize, usize, off }); p += 46 + nl + xl + cl;
+  }
+  return out;
+}
+async function zipRead(file, e) {
+  const lh = new DataView(await file.slice(e.off, e.off + 30).arrayBuffer());
+  if (lh.getUint32(0, true) !== 0x04034b50) throw new Error("ZIP corupt (" + e.name + ").");
+  const start = e.off + 30 + lh.getUint16(26, true) + lh.getUint16(28, true);
+  const raw = file.slice(start, start + e.csize);
+  if (e.method === 0) return new Uint8Array(await raw.arrayBuffer());
+  if (e.method === 8) { const ds = new DecompressionStream("deflate-raw"); return new Uint8Array(await new Response(raw.stream().pipeThrough(ds)).arrayBuffer()); }
+  throw new Error("Metodă de compresie nesuportată în ZIP: " + e.method);
+}
+const b64toU8 = b64 => { const bin = atob(b64); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; };
+function u8toB64(u8) { let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); }
+const dataUrlToU8 = url => { const i = url.indexOf(","); return { mime: (url.slice(5, i).split(";")[0]) || "image/jpeg", u8: b64toU8(url.slice(i + 1)) }; };
+
+/* --- UI --- */
+function renderBackup() {
+  if (!bkEl("bkFrom").value) { const d = new Date(); d.setDate(d.getDate() - 31); bkEl("bkFrom").value = d.toISOString().slice(0, 10); }
+  if (!bkEl("bkTo").value) bkEl("bkTo").value = todayStr();
+  const last = (state.settings && state.settings.backupLast) || Number(localStorage.getItem(BK_LAST_KEY) || 0);
+  bkEl("bkLast").textContent = last ? `${fmtDTfull(last)}${state.settings && state.settings.backupBy ? " · " + state.settings.backupBy : ""}` : "niciunul";
+}
+bkEl("bkAll").addEventListener("change", () => { const a = bkEl("bkAll").checked; bkEl("bkFrom").disabled = a; bkEl("bkTo").disabled = a; });
+function bkProgress(wrap, bar, log, pct, text) { bkEl(wrap).classList.toggle("hidden", pct == null); if (pct != null) bkEl(bar).style.width = Math.max(2, Math.min(100, pct)) + "%"; if (text != null) bkEl(log).textContent = text; }
+
+async function readCollection(name, from, to) {
+  const col = collection(db, name); const f = BK_TIME[name];
+  const q = f && from != null ? query(col, where(f, ">=", from), where(f, "<=", to)) : col;
+  const snap = await getDocs(q);
+  return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+}
+async function runBackup() {
+  const btn = bkEl("bkRun"); btn.disabled = true;
+  try {
+    const all = bkEl("bkAll").checked, withPhotos = bkEl("bkPhotos").checked;
+    let from = null, to = null;
+    if (!all) {
+      if (!bkEl("bkFrom").value || !bkEl("bkTo").value) throw new Error("Alege intervalul (de la / până la) sau bifează „Toată perioada”.");
+      from = dayStart(bkEl("bkFrom").value); to = dayEnd(bkEl("bkTo").value);
+      if (from > to) throw new Error("Data „de la” este după „până la”.");
+    }
+    const names = [...BK_ALWAYS, ...Object.keys(BK_TIME).filter(n => n !== "photos")];
+    const data = {}; let reads = 0; const lines = [];
+    let step = 0;
+    const log = extra => bkProgress("bkBarWrap", "bkBar", "bkLog", Math.round(step / (names.length + 1) * 60), lines.concat(extra || []).join("\n"));
+    for (let i = 0; i < names.length; i++) {
+      step = i;
+      log(`Se citește ${names[i]}…`);
+      data[names[i]] = await readCollection(names[i], from, to); reads += data[names[i]].length;
+      lines.push(`${names[i]}: ${data[names[i]].length} documente`); log();
+    }
+    const zip = new ZipWriter();
+    const meta = { app: "copacking", version: BK_VERSION, createdAt: Date.now(), createdBy: state.profile.name, from, to, all, withPhotos, counts: Object.fromEntries(names.map(n => [n, data[n].length])) };
+    let photoBytes = 0, photoMeta = [];
+    if (withPhotos) {
+      log("Se citesc pozele…");
+      const snap = await getDocs(from != null ? query(collection(db, "photos"), where("ts", ">=", from), where("ts", "<=", to)) : collection(db, "photos"));
+      reads += snap.size; let k = 0;
+      for (const d of snap.docs) {
+        const x = d.data(); const { mime, u8 } = dataUrlToU8(x.data || "data:image/jpeg;base64,");
+        const ext = mime.includes("png") ? "png" : mime.includes("webp") ? "webp" : "jpg";
+        zip.add(`photos/${d.id}.${ext}`, u8); photoBytes += u8.length;
+        photoMeta.push({ id: d.id, file: `photos/${d.id}.${ext}`, mime, ts: x.ts || 0, uid: x.uid || "", po: x.po || "", sid: x.sid || "", cert: x.cert || "" });
+        if (++k % 20 === 0) { bkProgress("bkBarWrap", "bkBar", "bkLog", Math.round(k / snap.size * 100), lines.concat(`Poze: ${k}/${snap.size} (${human(photoBytes)})`).join("\n")); await new Promise(r => setTimeout(r, 0)); }
+      }
+      meta.counts.photos = snap.size; lines.push(`photos: ${snap.size} poze (${human(photoBytes)})`);
+    }
+    zip.add("photos.json", new TextEncoder().encode(JSON.stringify(photoMeta)));
+    zip.add("backup.json", new TextEncoder().encode(JSON.stringify({ meta, data }, null, 1)));
+    const blob = zip.blob();
+    const name = `copacking_backup_${all ? "tot" : bkEl("bkFrom").value + "_" + bkEl("bkTo").value}_${todayStr()}.zip`;
+    saveBlob(blob, name);
+    const now = Date.now(); localStorage.setItem(BK_LAST_KEY, now);
+    setDoc(doc(db, "settings", "app"), { backupLast: now, backupBy: state.profile.name }, { merge: true }).catch(() => {});
+    bkEl("bkLast").textContent = `${fmtDTfull(now)} · ${state.profile.name}`;
+    lines.push(`\n✔ ${name} · ${human(blob.size)} · ${reads} citiri Firestore (limita gratuită: 50.000 / zi).`);
+    bkProgress("bkBarWrap", "bkBar", "bkLog", 100, lines.join("\n"));
+    showMsg("Backup-ul a fost descărcat.", "info");
+  } catch (e) { bkProgress("bkBarWrap", "bkBar", "bkLog", null, "Backup-ul a eșuat: " + errText(e)); showMsg("Backup-ul a eșuat: " + errText(e)); }
+  finally { btn.disabled = false; }
+}
+bkEl("bkRun").addEventListener("click", runBackup);
+
+/* --- restaurare --- */
+let bkPending = null;   // { file, meta, data, photos:[{entry, meta}] }
+bkEl("bkPick").addEventListener("click", () => { bkEl("bkFile").value = ""; bkEl("bkFile").click(); });
+bkEl("bkFile").addEventListener("change", async () => {
+  const file = bkEl("bkFile").files[0]; if (!file) return;
+  bkEl("bkFileName").textContent = `${file.name} (${human(file.size)})`; bkEl("bkPreview").classList.add("hidden"); bkEl("bkRestore").classList.add("hidden"); bkEl("bkPhotosRestoreWrap").classList.add("hidden"); bkEl("rsLog").textContent = "";
+  try {
+    let payload, photos = [], zipFile = null;
+    if (/\.json$/i.test(file.name)) payload = JSON.parse(await file.text());
+    else {
+      zipFile = file; const entries = await zipEntries(file);
+      const main = entries.find(e => e.name === "backup.json"); if (!main) throw new Error("ZIP-ul nu conține backup.json – nu e un backup al aplicației.");
+      payload = JSON.parse(new TextDecoder().decode(await zipRead(file, main)));
+      const pm = entries.find(e => e.name === "photos.json"); const metaList = pm ? JSON.parse(new TextDecoder().decode(await zipRead(file, pm))) : [];
+      const byName = new Map(entries.map(e => [e.name, e]));
+      photos = metaList.filter(m => byName.has(m.file)).map(m => ({ entry: byName.get(m.file), meta: m }));
+    }
+    if (!payload || !payload.meta || payload.meta.app !== "copacking" || !payload.data) throw new Error("Fișierul nu este un backup al aplicației Copacking.");
+    bkPending = { file: zipFile, meta: payload.meta, data: payload.data, photos };
+    const m = payload.meta; const rows = Object.entries(payload.data).map(([k, v]) => `${k}: ${v.length}`); if (photos.length) rows.push(`poze: ${photos.length}`);
+    bkEl("bkPreview").textContent = ""; bkEl("bkPreview").append(
+      el("div", {}, el("b", {}, `Backup din ${fmtDTfull(m.createdAt)} de ${m.createdBy || "?"}`), ` · ${m.all ? "toată perioada" : `${new Date(m.from).toLocaleDateString("ro-RO")} – ${new Date(m.to).toLocaleDateString("ro-RO")}`}`),
+      el("div", { class: "muted", style: "font-size:14px" }, rows.join(" · ")));
+    bkEl("bkPreview").classList.remove("hidden"); bkEl("bkRestore").classList.remove("hidden");
+    bkEl("bkPhotosRestoreWrap").classList.toggle("hidden", !photos.length);
+  } catch (e) { bkPending = null; showMsg("Fișierul nu a putut fi citit: " + errText(e)); bkEl("rsLog").textContent = "Fișierul nu a putut fi citit: " + errText(e); }
+});
+async function commitBatches(items, maxOps, maxBytes, onProgress) {
+  let b = writeBatch(db), ops = 0, bytes = 0, done = 0;
+  const flush = async () => { if (ops) { await b.commit(); b = writeBatch(db); ops = 0; bytes = 0; } };
+  for (const it of items) {
+    const size = it.size || 1000;
+    if (ops >= maxOps || bytes + size > maxBytes) await flush();
+    b.set(doc(db, it.col, it.id), it.data); ops++; bytes += size; done++;
+    if (done % 25 === 0) { onProgress(done); await new Promise(r => setTimeout(r, 0)); }
+  }
+  await flush(); onProgress(done);
+}
+bkEl("bkRestore").addEventListener("click", async () => {
+  const P = bkPending; if (!P) return;
+  const total = Object.values(P.data).reduce((a, v) => a + v.length, 0), withPhotos = P.photos.length && bkEl("bkPhotosRestore").checked;
+  if (!(await confirmDelete(`Restaurare: ${total} documente${withPhotos ? ` și ${P.photos.length} poze` : ""} vor fi scrise în aplicație (cele existente cu același ID se suprascriu). Introdu codul de confirmare.`))) return;
+  const btn = bkEl("bkRestore"); btn.disabled = true;
+  try {
+    const items = []; const lines = [];
+    for (const [col, docs] of Object.entries(P.data)) for (const d of docs) { const { id, ...data } = d; items.push({ col, id, data, size: JSON.stringify(data).length }); }
+    const prog = (n, of, label) => bkProgress("rsBarWrap", "rsBar", "rsLog", Math.round(n / of * 100), lines.concat(`${label}: ${n}/${of}`).join("\n"));
+    await commitBatches(items, 300, 4 * 1024 * 1024, n => prog(n, items.length, "Documente"));
+    lines.push(`Documente scrise: ${items.length}`);
+    if (withPhotos) {
+      let n = 0; const ph = [];
+      for (const { entry, meta } of P.photos) {
+        const u8 = await zipRead(P.file, entry);
+        ph.push({ col: "photos", id: meta.id, size: u8.length * 1.4 + 200, data: { data: `data:${meta.mime || "image/jpeg"};base64,${u8toB64(u8)}`, ts: meta.ts || 0, uid: meta.uid || "", po: meta.po || "", sid: meta.sid || "", cert: meta.cert || "" } });
+        if (ph.length >= 20) { await commitBatches(ph, 20, 6 * 1024 * 1024, () => {}); n += ph.length; ph.length = 0; prog(n, P.photos.length, "Poze"); }
+      }
+      if (ph.length) { await commitBatches(ph, 20, 6 * 1024 * 1024, () => {}); n += ph.length; }
+      prog(n, P.photos.length, "Poze"); lines.push(`Poze scrise: ${n}`);
+    }
+    lines.push(`\n✔ Restaurare încheiată (${items.length + (withPhotos ? P.photos.length : 0)} scrieri Firestore; limita gratuită: 20.000 / zi).`);
+    bkProgress("rsBarWrap", "rsBar", "rsLog", 100, lines.join("\n"));
+    showMsg("Restaurarea s-a încheiat.", "info");
+  } catch (e) { bkProgress("rsBarWrap", "rsBar", "rsLog", null, "Restaurarea a eșuat: " + errText(e)); showMsg("Restaurarea a eșuat: " + errText(e)); }
+  finally { btn.disabled = false; }
+});
 
 /* ------------------------------------------------------------------ */
 /* Reîmprospătare periodică (cronometre, stări „fără activitate”)      */
